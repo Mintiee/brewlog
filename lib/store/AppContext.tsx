@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Coffee, Brew, Config, Profile, SavedRecipe } from "@/lib/types";
 import { SEED_CONFIG } from "@/lib/domain/seed";
-import { createClient } from "@/lib/supabase/browser";
+import { createClient, supabaseConfigured } from "@/lib/supabase/browser";
 import {
   fetchCoffees, fetchBrews, fetchConfig, fetchProfile, fetchHouseholdProfiles,
   insertBrew, updateBrew as dbUpdateBrew, deleteBrew, upsertCoffee, upsertConfig,
@@ -577,8 +577,11 @@ export function AppProvider({ children, initialData }: { children: ReactNode; in
   // Check auth + load data — only when the server did NOT prefetch (demo/unauthed
   // path, or Supabase unconfigured). The authed first-load path is fully seeded above.
   useEffect(() => {
-    const sb = createClient();
     const patch = (p: Partial<AppState>) => store.set((s) => ({ ...s, ...p }));
+    // Demo mode (app/page.tsx renders unseeded with no Supabase env): there is no
+    // backend to ask, and createBrowserClient throws without a URL and key.
+    if (!supabaseConfigured) { patch({ ready: true }); return; }
+    const sb = createClient();
 
     if (!initialData) {
       // getSession() reads the cookie locally (no network round-trip); RLS still
