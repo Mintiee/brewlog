@@ -1,13 +1,11 @@
 /**
- * Server-side calls to the user's FL (`/ingest/brewlog`, a `brewlog-post` key).
+ * Server-side calls to FL's `/ingest/brewlog` (a `brewlog-post` key).
  *
- * The base URL is user-supplied, so every call is checked by the same SSRF
- * guard /api/extract uses (https, no private or metadata addresses), and
- * redirects are refused outright: the request carries the FL key, which must
- * only ever go to the origin the user typed. FL_ALLOW_INSECURE=1 allows an
- * http://localhost FL for local development and nothing else.
+ * There is one FL, so its address is fixed here rather than typed by the user:
+ * FL_URL overrides it (e.g. http://localhost:8799 for a local `wrangler dev`).
+ * Redirects are refused, so the key only ever goes to that origin.
  */
-import { validateExtractUrl } from "@/lib/api/ssrf";
+export const FL_ORIGIN = (process.env.FL_URL || "https://fl.mintiebom.workers.dev").replace(/\/+$/, "");
 
 export interface FlJournal { id: string; name: string; emoji: string | null }
 
@@ -15,28 +13,15 @@ export class FlError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
 
-/** Normalise what the user typed to an origin, or throw an FlError. */
-export async function flOrigin(input: string): Promise<string> {
-  let url: URL;
-  try {
-    url = new URL(input.trim());
-  } catch {
-    throw new FlError("That isn't a valid FL address", 400);
-  }
-  const devLocal =
-    process.env.FL_ALLOW_INSECURE === "1" && url.protocol === "http:" &&
-    (url.hostname === "localhost" || url.hostname === "127.0.0.1");
-  if (!devLocal) {
-    const check = await validateExtractUrl(url.origin);
-    if (!check.ok) throw new FlError(check.error ?? "FL address rejected", 400);
-  }
-  return url.origin;
+/** Ratings go to your journal named "coffee" (any case). */
+export function coffeeJournal(journals: FlJournal[]): FlJournal | null {
+  return journals.find((j) => j.name.trim().toLowerCase() === "coffee") ?? null;
 }
 
-async function call<T>(origin: string, token: string, init: { method: "GET" | "POST"; body?: unknown }): Promise<T> {
+async function call<T>(token: string, init: { method: "GET" | "POST"; body?: unknown }): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${origin}/ingest/brewlog`, {
+    res = await fetch(`${FL_ORIGIN}/ingest/brewlog`, {
       method: init.method,
       headers: {
         Authorization: `Bearer ${token}`,
@@ -55,15 +40,14 @@ async function call<T>(origin: string, token: string, init: { method: "GET" | "P
   return data as T;
 }
 
-export async function flJournals(origin: string, token: string): Promise<FlJournal[]> {
-  const out = await call<{ journals?: FlJournal[] }>(origin, token, { method: "GET" });
+export async function flJournals(token: string): Promise<FlJournal[]> {
+  const out = await call<{ journals?: FlJournal[] }>(token, { method: "GET" });
   return Array.isArray(out.journals) ? out.journals : [];
 }
 
 export async function flPost(
-  origin: string,
   token: string,
   post: { today: string; date: string; journalId: string; text: string },
 ): Promise<{ id: string; date: string }> {
-  return call(origin, token, { method: "POST", body: post });
+  return call(token, { method: "POST", body: post });
 }

@@ -24,9 +24,9 @@ export async function POST(req: NextRequest) {
 
   const link = await getFlLink(user.value.id);
   if (!link) return NextResponse.json({ error: "FL isn't linked" }, { status: 404 });
-  if (!link.journalId) return NextResponse.json({ error: "Pick an FL journal in Settings" }, { status: 409 });
+  if (!link.journalId) return NextResponse.json({ error: "Re-link FL in Settings" }, { status: 409 });
   try {
-    const out = await flPost(link.baseUrl, link.token, { today, date: date > today ? today : date, journalId: link.journalId, text });
+    const out = await flPost(link.token, { today, date: date > today ? today : date, journalId: link.journalId, text });
     return NextResponse.json({ posted: true, ...out, journalName: link.journalName });
   } catch (e) {
     if (e instanceof FlError) return NextResponse.json({ error: e.message }, { status: e.status });

@@ -1,21 +1,20 @@
 # Posting ratings to FL
 
-When you rate a coffee yourself, brewlog can post it to one of your FL journals.
+Every coffee you rate yourself is posted to your **coffee** journal in FL. The post is just the coffee and the overall rating, for example `☕ Test Roasters Kiambu AA — 4.5★`. A second taster's stars are added by name: `(Kris 4★)`.
 
 ## Setup
-1. Apply `supabase/migrations/025_fl_links.sql` (`node scripts/db-push.mjs`) before deploying.
-2. FL must be deployed with the `/ingest/brewlog` route (FL branch `feat/brewlog-ingest`).
-3. In FL: **Settings → Reflect → brewlog → Create key**.
-4. In brewlog: **Settings → FL journal**: paste FL's address and the key, choose **Link FL**, then pick a journal.
+1. Apply `supabase/migrations/025_fl_links.sql`. It's already applied on production.
+2. In FL: **Settings → Reflect → brewlog → Create key**.
+3. In brewlog: **Settings → FL**: paste the key and choose **Link FL**. FL must have a journal named "coffee".
 
 ## Behaviour
-- A **Post to FL** switch shows on the rate screen once a journal is chosen. It is on by default and remembered per device.
-- Posts go out only for your own rating, after the rating has saved, and never for guest cups. The link is per person, not per household.
+- Linked means on; unlink in Settings to stop. There's no switch on the rate screen.
+- A post goes out after the rating saves, never for guest cups. The link is per person.
 - A failed post leaves the rating alone and shows in the banner with a Retry button.
-- The post is yours in FL, with no Claude mark. Its text comes from `lib/fl/formatBrew.ts`: coffee and stars, origin, recipe, sensory scores, and your note.
+- The post is yours in FL, with no Claude mark. The text comes from `lib/fl/formatBrew.ts`.
 
-## Security
-- The key is encrypted at rest (`fl_links`, same scheme as the AI key), and clients can't select it.
-- The FL address passes the SSRF guard used by `/api/extract`. Redirects are refused, so the key only goes to the origin you typed.
-- The FL scope `brewlog-post` can list journal names and add posts, and nothing else.
-- `FL_ALLOW_INSECURE=1` permits an `http://localhost` FL for local development only.
+## Config and security
+- FL's address is fixed in `lib/fl/client.ts` (`https://fl.mintiebom.workers.dev`). `FL_URL` overrides it, e.g. `http://localhost:8799` for a local `wrangler dev`.
+- Redirects are refused, so the key only goes to that origin.
+- The key is encrypted at rest in `fl_links`, and clients can't select it.
+- FL's `brewlog-post` scope can list journal names and add posts, and nothing else.

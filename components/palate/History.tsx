@@ -109,10 +109,9 @@ export function History({ brews, coffees, config, llmEnabled }: HistoryProps) {
             config={config}
             value={rateDraft}
             onChange={(p) => setRateDraft((d) => ({ ...d, ...p }))}
-            fl={fl.ready && !rating.guest ? { journalName: fl.journalName, on: fl.on, onChange: fl.setOn } : undefined}
             onSave={(r) => {
               const target = rating;
-              const toFl = fl.ready && fl.on && !target.guest;
+              const toFl = fl.ready && !target.guest;
               void rateBrew(target.id, r as Partial<Brew>).then((ok) => {
                 if (ok && toFl) void fl.post({ ...target, ...(r as Partial<Brew>) });
               });

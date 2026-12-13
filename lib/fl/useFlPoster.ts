@@ -1,27 +1,23 @@
 "use client";
-import { useState } from "react";
 import type { Brew } from "@/lib/types";
 import { useApp } from "@/lib/store/AppContext";
-import { flReady, loadPostPref, savePostPref, useFlStatus } from "./useFlLink";
+import { flReady, useFlStatus } from "./useFlLink";
 import { formatBrewForFl, localDayKey } from "./formatBrew";
 
 /**
- * Posting a rating you just made to your FL journal. The rate step shows the
- * switch (`ready`, `on`, `setOn`); the caller calls `post` once the rating has
- * saved. A failed post never touches the rating: it shows in the banner with
- * Retry.
+ * Posting a rating you just made to your FL coffee journal. Linked means on —
+ * there's no per-rating switch; unlink in Settings to stop. The caller calls
+ * `post` once the rating has saved. A failed post never touches the rating: it
+ * shows in the banner with Retry.
  */
 export function useFlPoster() {
-  const { authed, config, coffees, reportError } = useApp();
+  const { authed, coffees, reportError } = useApp();
   const status = useFlStatus(authed);
-  const [on, setOnState] = useState(loadPostPref);
-  const setOn = (v: boolean) => { setOnState(v); savePostPref(v); };
 
   async function post(brew: Brew): Promise<void> {
     const coffee = coffees.find((c) => c.id === brew.coffee_id);
     if (!coffee || brew.stars == null) return;
-    const brewer = config.brewers.find((b) => b.id === brew.brewer_id) ?? null;
-    const { text, date } = formatBrewForFl(brew, coffee, brewer, config.grinder.unit);
+    const { text, date } = formatBrewForFl(brew, coffee);
     const retry = () => { void post(brew); };
     try {
       const res = await fetch("/api/fl/post", {
@@ -38,5 +34,5 @@ export function useFlPoster() {
     }
   }
 
-  return { ready: flReady(status), journalName: status?.journalName ?? null, on, setOn, post };
+  return { ready: flReady(status), post };
 }

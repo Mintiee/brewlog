@@ -52,7 +52,23 @@ export function RatingFields({ value: v, onChange, meName, partnerName, allowSec
     <>
       <div className="card" style={{ padding: "8px 16px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 0" }}>
-          <span style={{ fontSize: 15, fontWeight: 600 }}>{meName}</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <span style={{ fontSize: 15, fontWeight: 600 }}>{meName}</span>
+            {/* Second taster: an inline chip, so it costs no height until used. */}
+            {allowSecondTaster && !secondOpen && (
+              <button
+                aria-label="Add another taster"
+                onClick={() => { setSecondOpen(true); if (!v.taster2) onChange({ taster2: partnerName || "" }); }}
+                style={{
+                  background: "none", border: "1px solid var(--line)", borderRadius: 999, cursor: "pointer",
+                  color: "var(--ink-faint)", fontFamily: "var(--font-ui)", fontSize: 11.5, fontWeight: 600,
+                  padding: "2px 8px 2px 6px", display: "inline-flex", alignItems: "center", gap: 3, whiteSpace: "nowrap",
+                }}
+              >
+                <Icon name="plus" size={11} stroke={2.2} /> {partnerName || "Taster"}
+              </button>
+            )}
+          </span>
           <Stars value={v.stars} onChange={(n) => onChange({ stars: n })} size={34} gap={10} />
         </div>
         {allowSecondTaster && secondOpen && (
@@ -74,16 +90,6 @@ export function RatingFields({ value: v, onChange, meName, partnerName, allowSec
           </div>
         )}
       </div>
-      {allowSecondTaster && !secondOpen && (
-        <button
-          className="btn btn-ghost"
-          onClick={() => { setSecondOpen(true); if (!v.taster2) onChange({ taster2: partnerName || "" }); }}
-          style={{ marginTop: 8, height: 40, justifyContent: "flex-start", paddingLeft: 4, whiteSpace: "nowrap", color: "var(--ink-faint)" }}
-        >
-          <Icon name="plus" size={16} stroke={2} /> Add another taster
-        </button>
-      )}
-
       <div className="card" style={{ padding: "2px 16px", marginTop: 10 }}>
         <Scale5 label="Acidity"   value={v.acidity}   onChange={(n) => onChange({ acidity: n })}   lowTag="Flat"  highTag="Bright" />
         <div style={{ height: 1, background: "var(--line)" }} />

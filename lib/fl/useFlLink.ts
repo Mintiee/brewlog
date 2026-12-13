@@ -8,7 +8,6 @@ import { useEffect, useSyncExternalStore } from "react";
  */
 export interface FlStatus {
   linked: boolean;
-  baseUrl?: string;
   journalId?: string | null;
   journalName?: string | null;
 }
@@ -47,14 +46,5 @@ export function useFlStatus(enabled: boolean): FlStatus | null {
   return enabled ? s : null;
 }
 
-/** Ready to post: linked and a journal chosen. */
+/** Ready to post: linked, with its coffee journal found. */
 export const flReady = (s: FlStatus | null) => !!(s?.linked && s.journalId);
-
-// The rate step's "Post to FL" switch, remembered on this device.
-const PREF_KEY = "brewlog:fl:post";
-export function loadPostPref(): boolean {
-  try { return localStorage.getItem(PREF_KEY) !== "0"; } catch { return true; }
-}
-export function savePostPref(on: boolean) {
-  try { localStorage.setItem(PREF_KEY, on ? "1" : "0"); } catch { /* best-effort */ }
-}

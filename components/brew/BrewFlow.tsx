@@ -298,7 +298,7 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
     if (!rateTarget) return;
     const target = rateTarget;
     // Your own rating of your own cup → your FL journal, once it has saved.
-    const toFl = fl.ready && fl.on && !target.guest;
+    const toFl = fl.ready && !target.guest;
     // Show "Rated." optimistically, but if the write finally fails (state is
     // already rolled back; the banner shows Retry) bounce back to the rate
     // step so it doesn't melt away looking saved.
@@ -377,7 +377,6 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
           onSave={saveRating}
           onOpenCoffee={onOpenCoffee ? () => onOpenCoffee(coffee) : undefined}
           onSkip={skipRating}
-          fl={fl.ready && !rateTarget.guest ? { journalName: fl.journalName, on: fl.on, onChange: fl.setOn } : undefined}
         />
       )}
       {step === "logged" && saveState === "failed" && (
