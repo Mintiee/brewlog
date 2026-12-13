@@ -1,10 +1,9 @@
 "use client";
-import { useState } from "react";
 import type { Coffee, Brew, Brewer, Recipe, Config, Profile } from "@/lib/types";
 import { recipeRatio } from "@/lib/domain";
 import { Icon } from "@/components/ui";
 import { CoffeePin } from "./CoffeePin";
-import { RatingFields, EMPTY_RATING, type RatingDraft } from "./RatingFields";
+import { RatingFields, type RatingDraft } from "./RatingFields";
 
 interface StepRateProps {
   coffee: Coffee;
@@ -13,14 +12,15 @@ interface StepRateProps {
   brew: Brew;
   profile: Profile;
   config: Config;
+  /** The rating so far — owned by BrewFlow so it persists with the draft. */
+  value: RatingDraft;
+  onChange: (patch: Partial<RatingDraft>) => void;
   onSave: (rating: object) => void;
   onSkip?: () => void;
 }
 
-export function StepRate({ coffee, brewer, recipe, brew, profile, config, onSave, onSkip }: StepRateProps) {
+export function StepRate({ coffee, brewer, recipe, brew, profile, config, value: draft, onChange: patch, onSave, onSkip }: StepRateProps) {
   const meName = profile.name || "You";
-  const [draft, setDraft] = useState<RatingDraft>(EMPTY_RATING);
-  const patch = (p: Partial<RatingDraft>) => setDraft((d) => ({ ...d, ...p }));
 
   // brew is accepted as prop (may be used by parent/future callers)
   void brew;

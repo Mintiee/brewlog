@@ -4,6 +4,7 @@ import { Icon, Segmented, EmptyState, ScreenHeader } from "@/components/ui";
 import dynamic from "next/dynamic";
 import { Journal } from "./Journal";
 import { StepRate } from "@/components/brew/StepRate";
+import { EMPTY_RATING, type RatingDraft } from "@/components/brew/RatingFields";
 import { Sheet } from "@/components/ui/Sheet";
 import { useAppActions, useAppSelector } from "@/lib/store/AppContext";
 import type { Brew, Coffee, Config, Recipe } from "@/lib/types";
@@ -32,6 +33,7 @@ export function History({ brews, coffees, config, llmEnabled }: HistoryProps) {
   const profile = useAppSelector((s) => s.profile);
   const [selected, setSelected] = useState<Brew | null>(null);
   const [rating, setRating] = useState<Brew | null>(null);
+  const [rateDraft, setRateDraft] = useState<RatingDraft>(EMPTY_RATING);
   const [view, setView] = useState<"journal" | "stats">("journal");
 
   // Derive the brewer + recipe a pending brew was logged with, so StepRate can
@@ -90,7 +92,7 @@ export function History({ brews, coffees, config, llmEnabled }: HistoryProps) {
         onClose={() => setSelected(null)}
         onUpdate={handleUpdate}
         onDelete={dismissBrewSession}
-        onRate={(b) => { setSelected(null); setRating(b); }}
+        onRate={(b) => { setSelected(null); setRateDraft(EMPTY_RATING); setRating(b); }}
       />
 
       {/* Rate an unrated brew straight from the journal popup. */}
@@ -103,6 +105,8 @@ export function History({ brews, coffees, config, llmEnabled }: HistoryProps) {
             brew={rating}
             profile={profile}
             config={config}
+            value={rateDraft}
+            onChange={(p) => setRateDraft((d) => ({ ...d, ...p }))}
             onSave={(r) => { rateBrew(rating.id, r as Partial<Brew>); setRating(null); }}
           />
         )}

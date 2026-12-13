@@ -8,6 +8,8 @@ import { StepWhat } from "./StepWhat";
 import { StepHow, type Audience } from "./StepHow";
 import { StepRate } from "./StepRate";
 import { BrewDetail } from "@/components/palate/BrewDetail";
+import { EMPTY_RATING, type RatingDraft } from "./RatingFields";
+import { loadDraft, saveDraft, clearDraft } from "@/lib/brew/draft";
 
 import type { Coffee } from "@/lib/types";
 
@@ -25,52 +27,6 @@ interface BrewFlowProps {
   onOpenSettings?: () => void;
 }
 
-// Minimal in-progress draft: enough to restore "what coffee, which brewer, what
-// recipe was dialed in" if iOS evicts the backgrounded PWA mid-flow. Only the
-// pre-log steps ("what"/"how") are worth restoring — once a brew is logged it's
-// persisted for real (outbox/DB), and "rate"/"done"/"logged" are transient.
-const DRAFT_KEY = "brewflow:draft:v1";
-
-interface BrewDraft {
-  step: "what" | "how";
-  coffeeId: string | null;
-  brewerId: string | null;
-  recipe: Recipe | null;
-}
-
-function loadDraft(): BrewDraft | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = sessionStorage.getItem(DRAFT_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as BrewDraft;
-  } catch {
-    return null;
-  }
-}
-
-function saveDraft(step: Step, coffeeId: string | null, brewerId: string | null, recipe: Recipe | null) {
-  if (typeof window === "undefined") return;
-  try {
-    if (step === "what" || step === "how") {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ step, coffeeId, brewerId, recipe }));
-    } else {
-      sessionStorage.removeItem(DRAFT_KEY);
-    }
-  } catch {
-    // sessionStorage unavailable (private mode, etc.) — draft persistence is best-effort.
-  }
-}
-
-function clearDraft() {
-  if (typeof window === "undefined") return;
-  try {
-    sessionStorage.removeItem(DRAFT_KEY);
-  } catch {
-    // best-effort
-  }
-}
-
 export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGotoShelf, onOpenSettings }: BrewFlowProps = {}) {
   const { coffees, brews, recipes, config, profile, members, authed, startBrew, rateBrew, updateBrew, updateCoffee, dismissBrewSession, addRecipe } = useApp();
   // The other household member (if any) — the target for "send to rate". Matched
@@ -82,6 +38,9 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
   const [brewer, setBrewer] = useState<Brewer | null>(null);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [rateTarget, setRateTarget] = useState<Brew | null>(null);
+  // The rating being entered. Lives here, not in StepRate, so it is part of the
+  // persisted draft and survives the PWA being evicted mid-rating.
+  const [rating, setRating] = useState<RatingDraft>(EMPTY_RATING);
   const [detailBrew, setDetailBrew] = useState<Brew | null>(null);
   // How the rating step resolved — drives the "done" screen copy.
   const [doneKind, setDoneKind] = useState<"rated" | "unrated">("rated");
@@ -103,18 +62,30 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
   const scrollRef = useRef<HTMLDivElement>(null);
   const logTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draftRestored = useRef(false);
+  // Mirror of `step` for async callbacks (persistLogged) that must not act on a
+  // step the user has already left.
+  const stepRef = useRef<Step>(step);
+  useEffect(() => { stepRef.current = step; }, [step]);
 
   useEffect(() => () => { if (logTimer.current) clearTimeout(logTimer.current); }, []);
   useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0; }, [step]);
-  // Restore an in-progress draft once coffee data is loaded (coffees arrives
-  // async from the store, so we can't validate the referenced coffee any earlier).
-  // Only restores if the referenced coffee still exists — a deleted/archived-away
-  // coffee just drops the stale draft.
+  // Restore an in-progress draft once data is loaded (coffees/brews can arrive
+  // async from the store, so the referenced rows can't be validated any earlier).
+  // A draft whose coffee is gone, or whose brew has since been rated or deleted,
+  // is simply dropped.
   useEffect(() => {
     if (draftRestored.current) return;
     if (coffees.length === 0) return;
-    draftRestored.current = true;
     const draft = loadDraft();
+    if (draft?.step === "rate") {
+      if (brews.length === 0) return; // wait for brews to seed
+      draftRestored.current = true;
+      const b = brews.find((x) => x.id === draft.rateBrewId);
+      if (!b || !b.pending) { clearDraft(); return; }
+      openRate(b, draft.rating ?? EMPTY_RATING);
+      return;
+    }
+    draftRestored.current = true;
     if (!draft) return;
     const c = draft.coffeeId ? coffeeById(draft.coffeeId) : null;
     if (!c) { clearDraft(); return; }
@@ -123,14 +94,26 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
     if (b) setBrewer(b);
     if (draft.recipe) setRecipe(draft.recipe);
     if (draft.step === "how") setStep("how");
-  }, [coffees]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Persist the draft on every change to the pre-log state. saveDraft itself
-  // clears the entry once step leaves "what"/"how".
+  }, [coffees, brews]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Persist the draft on every change. saveDraft clears the entry on the
+  // transient "logged"/"done" steps. Held back until the restore above has run,
+  // so the initial render can't overwrite a draft before it is read.
   useEffect(() => {
-    saveDraft(step, coffee?.id ?? null, brewer?.id ?? null, recipe);
-  }, [step, coffee, brewer, recipe]);
-  // Reset to "what" when resetKey changes (tab switch)
-  useEffect(() => { if (resetKey !== undefined) { setStep("what"); setCoffee(coffees[0] ?? null); } }, [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!draftRestored.current) return;
+    saveDraft(step, {
+      coffeeId: coffee?.id ?? null, brewerId: brewer?.id ?? null, recipe,
+      rateBrewId: rateTarget?.id ?? null, rating,
+    });
+  }, [step, coffee, brewer, recipe, rateTarget, rating]);
+  // Reset to the start when resetKey changes (Brew tab re-tapped).
+  // Only on a *change*: on mount it would override the draft restore above
+  // (both effects run in the same commit, and this one ran last).
+  const lastResetKey = useRef(resetKey);
+  useEffect(() => {
+    if (resetKey === lastResetKey.current) return;
+    lastResetKey.current = resetKey;
+    backHome();
+  }, [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Jump to "how" when brewThis is called from another screen
   useEffect(() => {
     if (startCoffee?.coffee) { setCoffee(startCoffee.coffee); setStep("how"); }
@@ -247,6 +230,10 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
       // Auto-archive when the last dose left less than one serving — inform on
       // screen, no prompt. Safe to re-run (idempotent) on Retry.
       if (finishRef.current) updateCoffee({ ...finishRef.current, archived: true });
+      // Only auto-dismiss if the user is still looking at the confirmation. If
+      // they tapped "Rate now" while the insert was in flight, arming the timer
+      // here would yank them off the rating screen four seconds later.
+      if (stepRef.current !== "logged") return;
       if (logTimer.current) clearTimeout(logTimer.current);
       logTimer.current = setTimeout(backHome, 4200);
     }
@@ -267,8 +254,10 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
     logCoffee(c, b, r, "me");
   }
 
-  function openRate(brew: Brew) {
+  function openRate(brew: Brew, initial: RatingDraft = EMPTY_RATING) {
+    if (logTimer.current) clearTimeout(logTimer.current);
     setRateTarget(brew);
+    setRating(initial);
     const c = coffeeById(brew.coffee_id);
     const b = brewerById(brew.brewer_id);
     if (c) setCoffee(c);
@@ -290,6 +279,7 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
     setStep("what");
     setCoffee(coffees[0] ?? null);
     setRateTarget(null);
+    setRating(EMPTY_RATING);
     setLoggedAudience("me");
     setFinishCandidate(null);
     finishRef.current = null;
@@ -372,6 +362,8 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
           brew={rateTarget}
           profile={profile}
           config={config}
+          value={rating}
+          onChange={(p) => setRating((d) => ({ ...d, ...p }))}
           onSave={saveRating}
           onSkip={skipRating}
         />
@@ -424,7 +416,7 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
           )}
           {/* "Rate now" only makes sense when you have a cup to rate (me or split). */}
           {(loggedAudience === "me" || loggedAudience === "split") && (
-            <button className="rise rise-3" onClick={() => { if (logTimer.current) clearTimeout(logTimer.current); setStep("rate"); }} style={{
+            <button className="rise rise-3" onClick={() => { if (rateTarget) openRate(rateTarget); }} style={{
               marginTop: 22, background: "none", border: "none", cursor: "pointer",
               color: "var(--ink-faint)", fontFamily: "var(--font-ui)", fontSize: 13.5, fontWeight: 600,
               display: "inline-flex", alignItems: "center", gap: 5, textDecoration: "underline", textUnderlineOffset: 3,
