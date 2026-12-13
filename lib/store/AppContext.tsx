@@ -77,6 +77,9 @@ export interface AppActions {
   setConfig: (c: Config) => Promise<boolean>;
   setProfile: (p: Profile) => void;
   clearError: () => void;
+  /** Show a failure that isn't a DB write (e.g. posting to FL) in the same
+   *  banner, with an optional Retry. */
+  reportError: (message: string, retry?: () => void) => void;
   /** Batch-import coffees. Optimistic prepend + single persist call so a failure
    *  rolls the entire batch back. Notes are classified after the write lands. */
   importCoffees: (coffees: Coffee[]) => Promise<boolean>;
@@ -559,6 +562,7 @@ export function AppProvider({ children, initialData }: { children: ReactNode; in
       setConfig,
       setProfile: (p: Profile) => patch({ profile: p }),
       clearError: () => patch({ lastError: null }),
+      reportError: (message: string, retry?: () => void) => patch({ lastError: { message, retry } }),
       importCoffees, addRecipe, updateRecipe, deleteRecipe, setAiKey, removeAiKey,
       refresh,
     };

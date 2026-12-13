@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Journal } from "./Journal";
 import { StepRate } from "@/components/brew/StepRate";
 import { EMPTY_RATING, type RatingDraft } from "@/components/brew/RatingFields";
+import { useFlPoster } from "@/lib/fl/useFlPoster";
 import { Sheet } from "@/components/ui/Sheet";
 import { useAppActions, useAppSelector } from "@/lib/store/AppContext";
 import type { Brew, Coffee, Config, Recipe } from "@/lib/types";
@@ -34,6 +35,7 @@ export function History({ brews, coffees, config, llmEnabled }: HistoryProps) {
   const [selected, setSelected] = useState<Brew | null>(null);
   const [rating, setRating] = useState<Brew | null>(null);
   const [rateDraft, setRateDraft] = useState<RatingDraft>(EMPTY_RATING);
+  const fl = useFlPoster();
   const [view, setView] = useState<"journal" | "stats">("journal");
 
   // Derive the brewer + recipe a pending brew was logged with, so StepRate can
@@ -107,7 +109,15 @@ export function History({ brews, coffees, config, llmEnabled }: HistoryProps) {
             config={config}
             value={rateDraft}
             onChange={(p) => setRateDraft((d) => ({ ...d, ...p }))}
-            onSave={(r) => { rateBrew(rating.id, r as Partial<Brew>); setRating(null); }}
+            fl={fl.ready && !rating.guest ? { journalName: fl.journalName, on: fl.on, onChange: fl.setOn } : undefined}
+            onSave={(r) => {
+              const target = rating;
+              const toFl = fl.ready && fl.on && !target.guest;
+              void rateBrew(target.id, r as Partial<Brew>).then((ok) => {
+                if (ok && toFl) void fl.post({ ...target, ...(r as Partial<Brew>) });
+              });
+              setRating(null);
+            }}
           />
         )}
       </Sheet>

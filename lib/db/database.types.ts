@@ -326,6 +326,44 @@ export type Database = {
         }
         Relationships: []
       }
+      fl_links: {
+        Row: {
+          base_url: string
+          journal_id: string | null
+          journal_name: string | null
+          profile_id: string
+          set_at: string
+          token_ciphertext: string
+          token_iv: string
+        }
+        Insert: {
+          base_url: string
+          journal_id?: string | null
+          journal_name?: string | null
+          profile_id: string
+          set_at?: string
+          token_ciphertext: string
+          token_iv: string
+        }
+        Update: {
+          base_url?: string
+          journal_id?: string | null
+          journal_name?: string | null
+          profile_id?: string
+          set_at?: string
+          token_ciphertext?: string
+          token_iv?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fl_links_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       household_ai: {
         Row: {
           household_id: string

@@ -4,6 +4,7 @@ import { recipeRatio } from "@/lib/domain";
 import { Icon } from "@/components/ui";
 import { CoffeePin } from "./CoffeePin";
 import { RatingFields, type RatingDraft } from "./RatingFields";
+import { SToggle } from "@/components/settings/controls";
 
 interface StepRateProps {
   coffee: Coffee;
@@ -19,9 +20,11 @@ interface StepRateProps {
   onSkip?: () => void;
   /** Open the coffee's detail on the Shelf. */
   onOpenCoffee?: () => void;
+  /** "Post to FL" switch — present only when FL is linked with a journal. */
+  fl?: { journalName: string | null; on: boolean; onChange: (v: boolean) => void };
 }
 
-export function StepRate({ coffee, brewer, recipe, brew, profile, config, value: draft, onChange: patch, onSave, onSkip, onOpenCoffee }: StepRateProps) {
+export function StepRate({ coffee, brewer, recipe, brew, profile, config, value: draft, onChange: patch, onSave, onSkip, onOpenCoffee, fl }: StepRateProps) {
   const meName = profile.name || "You";
 
   // brew is accepted as prop (may be used by parent/future callers)
@@ -44,6 +47,15 @@ export function StepRate({ coffee, brewer, recipe, brew, profile, config, value:
         meName={meName}
         partnerName={config.taster2 || "Kris"}
       />
+
+      {fl && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 2px", marginTop: 4 }}>
+          <span style={{ fontSize: 14, color: "var(--ink-dim)" }}>
+            Post to FL{fl.journalName ? <> · <span style={{ color: "var(--ink)" }}>{fl.journalName}</span></> : null}
+          </span>
+          <SToggle on={fl.on} onChange={fl.onChange} />
+        </div>
+      )}
 
       <button className="btn btn-accent" disabled={!draft.stars}
         onClick={() => onSave({

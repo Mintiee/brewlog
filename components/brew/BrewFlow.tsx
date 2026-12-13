@@ -10,6 +10,7 @@ import { StepRate } from "./StepRate";
 import { BrewDetail } from "@/components/palate/BrewDetail";
 import { EMPTY_RATING, type RatingDraft } from "./RatingFields";
 import { loadDraft, saveDraft, clearDraft } from "@/lib/brew/draft";
+import { useFlPoster } from "@/lib/fl/useFlPoster";
 
 import type { Coffee } from "@/lib/types";
 
@@ -34,6 +35,7 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
   // The other household member (if any) — the target for "send to rate". Matched
   // by name, not id, so duplicate same-name profiles don't make me my own target.
   const otherMember = members.find((m) => m.name !== profile.name) ?? null;
+  const fl = useFlPoster();
 
   const [step, setStep] = useState<Step>("what");
   const [coffee, setCoffee] = useState(coffees[0] ?? null);
@@ -294,14 +296,19 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
     if (logTimer.current) clearTimeout(logTimer.current);
     logTimer.current = setTimeout(backHome, 1600);
     if (!rateTarget) return;
+    const target = rateTarget;
+    // Your own rating of your own cup → your FL journal, once it has saved.
+    const toFl = fl.ready && fl.on && !target.guest;
     // Show "Rated." optimistically, but if the write finally fails (state is
     // already rolled back; the banner shows Retry) bounce back to the rate
     // step so it doesn't melt away looking saved.
-    void rateBrew(rateTarget.id, rating as Partial<Brew>).then((ok) => {
+    void rateBrew(target.id, rating as Partial<Brew>).then((ok) => {
       if (!ok && authed) {
         if (logTimer.current) clearTimeout(logTimer.current);
         setStep("rate");
+        return;
       }
+      if (ok && toFl) void fl.post({ ...target, ...(rating as Partial<Brew>) });
     });
   }
 
@@ -370,6 +377,7 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
           onSave={saveRating}
           onOpenCoffee={onOpenCoffee ? () => onOpenCoffee(coffee) : undefined}
           onSkip={skipRating}
+          fl={fl.ready && !rateTarget.guest ? { journalName: fl.journalName, on: fl.on, onChange: fl.setOn } : undefined}
         />
       )}
       {step === "logged" && saveState === "failed" && (
