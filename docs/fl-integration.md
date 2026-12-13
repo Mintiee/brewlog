@@ -1,6 +1,6 @@
 # Posting ratings to FL
 
-Every coffee you rate yourself is posted to your **coffee** journal in FL. The post is just the coffee and the overall rating, for example `☕ Test Roasters Kiambu AA — 4.5★`. A second taster's stars are added by name: `(Kris 4★)`.
+Every coffee you rate yourself is posted to your **coffee** journal in FL. The post is just the coffee and the overall rating, for example `☕ Test Roasters Kiambu AA — 4.5★`. A second taster's stars are left out.
 
 ## Setup
 1. Apply `supabase/migrations/025_fl_links.sql`. It's already applied on production.

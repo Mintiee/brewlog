@@ -1,9 +1,9 @@
 import type { Brew, Coffee } from "@/lib/types";
 
 /**
- * The FL post for a rating: just the coffee and its overall rating — the brew
- * details stay in brewlog. A second taster's stars on the same cup are added by
- * name, e.g. "☕ Test Roasters Kiambu AA — 4.5★ (Kris 4★)".
+ * The FL post for a rating: just the coffee and your overall rating, e.g.
+ * "☕ Test Roasters Kiambu AA — 4.5★". The brew details stay in brewlog, and a
+ * second taster's stars are left out: it's your journal.
  */
 export interface FlBrewPost {
   text: string;
@@ -23,6 +23,5 @@ const stars = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}★`;
 export function formatBrewForFl(brew: Brew, coffee: Coffee): FlBrewPost {
   const name = [coffee.roaster, coffee.name].filter(Boolean).join(" ");
   const mine = brew.stars != null ? ` — ${stars(brew.stars)}` : "";
-  const second = brew.stars2 ? ` (${brew.taster2?.trim() || "second taster"} ${stars(brew.stars2)})` : "";
-  return { text: `☕ ${name}${mine}${second}`, date: localDayKey(Number(brew.started_at)) };
+  return { text: `☕ ${name}${mine}`, date: localDayKey(Number(brew.started_at)) };
 }

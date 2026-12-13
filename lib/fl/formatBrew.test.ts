@@ -14,9 +14,9 @@ describe("formatBrewForFl", () => {
     expect(formatBrewForFl(brew, coffee)).toEqual({ text: "☕ Test Roasters Kiambu AA — 4.5★", date: "2026-12-13" });
   });
 
-  it("adds a second taster's overall rating by name", () => {
+  it("leaves out a second taster's stars", () => {
     const { text } = formatBrewForFl({ ...brew, stars: 4, stars2: 3.5, taster2: "Kris" }, coffee);
-    expect(text).toBe("☕ Test Roasters Kiambu AA — 4★ (Kris 3.5★)");
+    expect(text).toBe("☕ Test Roasters Kiambu AA — 4★");
   });
 });
 
