@@ -34,9 +34,16 @@ interface ShelfProps {
   onBrew: (c: Coffee) => void;
   onUpdate: (c: Coffee) => void;
   llmEnabled: boolean;
+  /** Open this coffee's detail sheet (from the Brew screens' bag card). The
+   *  nonce makes a repeat request for the same coffee reopen it. */
+  openCoffee?: { id: string; nonce: number } | null;
+  /** The sheet opened by `openCoffee` was closed — go back to where it came from. */
+  onOpenedClosed?: () => void;
+  /** Whether the Shelf tab is showing (it stays mounted while hidden). */
+  active?: boolean;
 }
 
-export function Shelf({ coffees, brews, onAdd, onBrew, onUpdate, llmEnabled }: ShelfProps) {
+export function Shelf({ coffees, brews, onAdd, onBrew, onUpdate, llmEnabled, openCoffee, onOpenedClosed, active = true }: ShelfProps) {
   const [adding, setAdding] = useState(false);
   const [detail, setDetail] = useState<Coffee | null>(null);
   const [showArchive, setShowArchive] = useState(false);
@@ -45,6 +52,24 @@ export function Shelf({ coffees, brews, onAdd, onBrew, onUpdate, llmEnabled }: S
   const [roaster, setRoaster] = useState<string | null>(null);
   const [pickingRoaster, setPickingRoaster] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // Set while the detail sheet is showing a coffee opened from Brew, so closing
+  // it returns there rather than stranding the user on the Shelf list.
+  const [fromBrew, setFromBrew] = useState(false);
+  // Adjust-state-during-render for the external open request (React's
+  // recommended alternative to a setState-in-effect).
+  const [seenOpen, setSeenOpen] = useState(openCoffee?.nonce);
+  if (openCoffee && openCoffee.nonce !== seenOpen) {
+    setSeenOpen(openCoffee.nonce);
+    const c = coffees.find((x) => x.id === openCoffee.id);
+    if (c) { setDetail(c); setFromBrew(true); }
+  }
+  // Left the Shelf by the tab bar instead of closing the sheet: the trip from
+  // Brew is over, so drop the sheet rather than have a later close jump tabs.
+  if (!active && fromBrew) { setFromBrew(false); setDetail(null); }
+  const closeDetail = () => {
+    setDetail(null);
+    if (fromBrew) { setFromBrew(false); onOpenedClosed?.(); }
+  };
   const colorOf = useCoffeeColor();
 
   // One pass over brews for the whole shelf, instead of ~15 per coffee. See
@@ -331,11 +356,11 @@ export function Shelf({ coffees, brews, onAdd, onBrew, onUpdate, llmEnabled }: S
         coffee={liveDetail}
         brews={brews}
         coffees={coffees}
-        onClose={() => setDetail(null)}
-        onBrew={(c) => { setDetail(null); onBrew(c); }}
+        onClose={closeDetail}
+        onBrew={(c) => { setDetail(null); setFromBrew(false); onBrew(c); }}
         onUpdate={onUpdate}
         onOpen={setDetail}
-        onSearch={(text) => { setDetail(null); setOrigin(null); setRoaster(null); setQuery(text); setSearchOpen(true); }}
+        onSearch={(text) => { setDetail(null); setFromBrew(false); setOrigin(null); setRoaster(null); setQuery(text); setSearchOpen(true); }}
       />
     </div>
   );

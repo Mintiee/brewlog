@@ -24,10 +24,12 @@ interface BrewFlowProps {
   /** Called once the rating sheet for `rateStart` has opened. */
   onRateStarted?: () => void;
   onGotoShelf?: () => void;
+  /** Show this coffee's detail on the Shelf (tapping the bag card). */
+  onOpenCoffee?: (c: Coffee) => void;
   onOpenSettings?: () => void;
 }
 
-export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGotoShelf, onOpenSettings }: BrewFlowProps = {}) {
+export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGotoShelf, onOpenCoffee, onOpenSettings }: BrewFlowProps = {}) {
   const { coffees, brews, recipes, config, profile, members, authed, startBrew, rateBrew, updateBrew, updateCoffee, dismissBrewSession, addRecipe } = useApp();
   // The other household member (if any) — the target for "send to rate". Matched
   // by name, not id, so duplicate same-name profiles don't make me my own target.
@@ -351,6 +353,7 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
           canSplit={!!otherMember}
           splitPartnerName={otherMember?.name}
           onChangeCoffee={() => setStep("what")}
+          onOpenCoffee={onOpenCoffee ? () => onOpenCoffee(coffee) : undefined}
           onLog={(b, r, a) => logCoffee(coffee, b, r, a)}
         />
       )}
@@ -365,6 +368,7 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
           value={rating}
           onChange={(p) => setRating((d) => ({ ...d, ...p }))}
           onSave={saveRating}
+          onOpenCoffee={onOpenCoffee ? () => onOpenCoffee(coffee) : undefined}
           onSkip={skipRating}
         />
       )}

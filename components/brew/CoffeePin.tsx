@@ -7,14 +7,15 @@ import { Icon, FreshDot, OriginTile, CoffeeName } from "@/components/ui";
 interface CoffeePinProps {
   coffee: Coffee;
   brews: Brew[];
-  onChange: () => void;
+  /** Open this bag (its detail on the Shelf). */
+  onOpen?: () => void;
 }
 
-export function CoffeePin({ coffee, brews, onChange }: CoffeePinProps) {
+export function CoffeePin({ coffee, brews, onOpen }: CoffeePinProps) {
   const colorOf = useCoffeeColor();
   const st = coffeeStatus(coffee, brews);
   return (
-    <button onClick={onChange} style={{
+    <button onClick={onOpen} disabled={!onOpen} aria-label={`Open ${coffee.name} on the shelf`} style={{
       width: "100%", display: "flex", alignItems: "center", gap: 13,
       background: "var(--surface)", border: "1px solid var(--line)",
       borderRadius: 16, padding: "12px 14px", cursor: "pointer", textAlign: "left",
@@ -26,7 +27,7 @@ export function CoffeePin({ coffee, brews, onChange }: CoffeePinProps) {
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 7, color: "var(--ink-faint)" }}>
         <FreshDot state={st.state} />
-        <Icon name="chevDown" size={16} stroke={1.8} />
+        {onOpen && <Icon name="chev" size={16} stroke={1.8} />}
       </div>
     </button>
   );

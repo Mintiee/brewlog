@@ -102,6 +102,7 @@ function Shell() {
   const [brewResetKey, setBrewResetKey] = useState(0);
   const [brewStart, setBrewStart] = useState<{ coffee: Coffee; nonce: number } | null>(null);
   const [rateStart, setRateStart] = useState<{ brewId: string; nonce: number } | null>(null);
+  const [shelfOpen, setShelfOpen] = useState<{ id: string; nonce: number } | null>(null);
 
   // Only brews that are mine to rate — ones I logged (and haven't sent away) or
   // that were handed to me. Brews I sent to someone else drop off my badge.
@@ -141,10 +142,14 @@ function Shell() {
     return () => clearTimeout(t);
   }, []);
 
+  // The primary tabs stay mounted (see the render below), so switching tabs
+  // keeps each one where you left it — a half-done brew or rating included.
+  // Re-tapping Brew while already on it starts over, the usual tab-bar idiom.
+  const resetBrew = useCallback(() => setBrewResetKey((k) => k + 1), []);
   const gotoTab = useCallback((t: Tab) => {
-    if (t === "brew") setBrewResetKey((k) => k + 1);
+    if (t === "brew" && tab === "brew") resetBrew();
     setTab(t);
-  }, []);
+  }, [tab, resetBrew]);
 
   // Push-notification deep links. The app has no router: tabs and sheets are
   // local state. So a nudge arrives as a route, which we act on once.
@@ -174,9 +179,10 @@ function Shell() {
       setTab("brew");
       setRateStart({ brewId: rate, nonce: Date.now() });
     } else {
-      gotoTab("brew");
+      resetBrew();
+      setTab("brew");
     }
-  }, [gotoTab, refresh]);
+  }, [resetBrew, refresh]);
 
   useEffect(() => {
     let alive = true;
@@ -232,6 +238,14 @@ function Shell() {
   const openSettings = () => { setPrevTab(tab); setTab("settings"); };
   const closeSettings = () => setTab(prevTab || "brew");
 
+  // The bag card on the Brew screens: show that bag on the Shelf. Closing its
+  // sheet comes back to Brew, still on the same step.
+  const openCoffeeOnShelf = useCallback((coffee: Coffee) => {
+    setShelfOpen({ id: coffee.id, nonce: Date.now() });
+    setTab("shelf");
+  }, []);
+  const backToBrew = useCallback(() => setTab("brew"), []);
+
   const brewThis = useCallback((coffee: Coffee) => {
     setBrewStart({ coffee, nonce: Date.now() });
     setTab("brew");
@@ -246,17 +260,21 @@ function Shell() {
       className="brew-root"
       style={{ position: "fixed", inset: 0, background: "var(--bg)" }}
     >
-      {tab === "brew" && (
+      {/* Mounted for the whole session and hidden when inactive, so tab
+          switches are instant and keep state. display: contents leaves each
+          tab's own .screen as the layout box. */}
+      <div style={{ display: tab === "brew" ? "contents" : "none" }}>
         <BrewFlow
           resetKey={brewResetKey}
           startCoffee={brewStart}
           rateStart={rateStart}
           onRateStarted={clearRateStart}
           onGotoShelf={() => gotoTab("shelf")}
+          onOpenCoffee={openCoffeeOnShelf}
           onOpenSettings={openSettings}
         />
-      )}
-      {tab === "shelf" && (
+      </div>
+      <div style={{ display: tab === "shelf" ? "contents" : "none" }}>
         <Shelf
           coffees={coffees}
           brews={brews}
@@ -264,16 +282,19 @@ function Shell() {
           onBrew={brewThis}
           onUpdate={updateCoffee}
           llmEnabled={llmEnabled}
+          openCoffee={shelfOpen}
+          onOpenedClosed={backToBrew}
+          active={tab === "shelf"}
         />
-      )}
-      {tab === "palate" && (
+      </div>
+      <div style={{ display: tab === "palate" ? "contents" : "none" }}>
         <History
           brews={brews}
           coffees={coffees}
           config={config}
           llmEnabled={llmEnabled}
         />
-      )}
+      </div>
       {tab === "settings" && (
         <Settings
           config={config}

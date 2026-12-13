@@ -17,9 +17,11 @@ interface StepRateProps {
   onChange: (patch: Partial<RatingDraft>) => void;
   onSave: (rating: object) => void;
   onSkip?: () => void;
+  /** Open the coffee's detail on the Shelf. */
+  onOpenCoffee?: () => void;
 }
 
-export function StepRate({ coffee, brewer, recipe, brew, profile, config, value: draft, onChange: patch, onSave, onSkip }: StepRateProps) {
+export function StepRate({ coffee, brewer, recipe, brew, profile, config, value: draft, onChange: patch, onSave, onSkip, onOpenCoffee }: StepRateProps) {
   const meName = profile.name || "You";
 
   // brew is accepted as prop (may be used by parent/future callers)
@@ -27,7 +29,7 @@ export function StepRate({ coffee, brewer, recipe, brew, profile, config, value:
 
   return (
     <div className="screen-pad" style={{ paddingTop: 6 }}>
-      <CoffeePin coffee={coffee} brews={[]} onChange={() => {}} />
+      <CoffeePin coffee={coffee} brews={[]} onOpen={onOpenCoffee} />
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16, color: "var(--ink-dim)", fontSize: 13 }}>
         <span className="mono">{brewer.short} · <span style={{ color: "var(--ink)", fontWeight: 600 }}>{recipe.grind}{config.grinder.unit[0]}</span> · {recipe.temp}°C</span>

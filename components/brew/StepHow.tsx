@@ -23,6 +23,8 @@ interface StepHowProps {
   /** Display name of the partner (e.g. "Kris"). */
   splitPartnerName?: string;
   onChangeCoffee: () => void;
+  /** Open the coffee's detail on the Shelf. */
+  onOpenCoffee?: () => void;
   onLog: (brewer: Brewer, recipe: Recipe, audience: Audience) => void;
 }
 
@@ -56,7 +58,7 @@ function AudiencePill({ label, active, onClick }: { label: string; active: boole
   );
 }
 
-export function StepHow({ coffee, brews, config, recipes, addRecipe, canSplit, splitPartnerName, onChangeCoffee, onLog }: StepHowProps) {
+export function StepHow({ coffee, brews, config, recipes, addRecipe, canSplit, splitPartnerName, onChangeCoffee, onOpenCoffee, onLog }: StepHowProps) {
   const recipeFromBrew = (b: Brew): Recipe =>
     ({ dose: b.dose, ratio: b.ratio, water: b.water, bypass: b.bypass || 0, temp: b.temp, grind: b.grind, water_type: b.water_type });
 
@@ -166,9 +168,18 @@ export function StepHow({ coffee, brews, config, recipes, addRecipe, canSplit, s
 
   return (
     <div className="screen-pad">
-      <div className="rise rise-1"><CoffeePin coffee={coffee} brews={brews} onChange={onChangeCoffee} /></div>
+      <div className="rise rise-1"><CoffeePin coffee={coffee} brews={brews} onOpen={onOpenCoffee} /></div>
 
-      <h2 className="h-ask rise rise-2" style={{ fontSize: 21, marginTop: 10 }}>How are you brewing?</h2>
+      <div className="rise rise-2" style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginTop: 10 }}>
+        <h2 className="h-ask" style={{ fontSize: 21 }}>How are you brewing?</h2>
+        <button onClick={onChangeCoffee} style={{
+          background: "none", border: "none", cursor: "pointer", padding: "4px 0", flexShrink: 0,
+          color: "var(--ink-faint)", fontFamily: "var(--font-ui)", fontSize: 13, fontWeight: 600,
+          display: "inline-flex", alignItems: "center", gap: 4,
+        }}>
+          <Icon name="back" size={14} stroke={2} /> Change coffee
+        </button>
+      </div>
 
       {/* brewer tiles */}
       <div className="rise rise-2" style={{ display: "flex", gap: 9, marginTop: 10 }}>
