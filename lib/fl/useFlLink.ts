@@ -3,8 +3,13 @@ import { useEffect, useSyncExternalStore } from "react";
 
 /**
  * The signed-in person's FL link status, shared by Settings and the rate step.
- * A tiny module store: fetched once per session (on first use, authed only) and
- * updated in place when Settings links, picks a journal or unlinks.
+ * A tiny module store: fetched on first use (authed only) and updated in place
+ * when Settings links, picks a journal or unlinks.
+ *
+ * Only a real answer from /api/fl is stored. A failed fetch (offline, a cold
+ * start, auth not ready yet) leaves it unknown so the next use asks again — it
+ * used to be stored as "unlinked" for the rest of the session, and every rating
+ * in that session silently skipped FL.
  */
 export interface FlStatus {
   linked: boolean;
@@ -12,8 +17,8 @@ export interface FlStatus {
   journalName?: string | null;
 }
 
-let status: FlStatus | null = null; // null = not loaded
-let loading = false;
+let status: FlStatus | null = null; // null = not known yet
+let loading: Promise<FlStatus | null> | null = null;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
@@ -22,18 +27,23 @@ export function setFlStatus(s: FlStatus) {
   emit();
 }
 
-async function load() {
-  if (loading || status) return;
-  loading = true;
-  try {
-    const res = await fetch("/api/fl");
-    // A missing table (migration 025 not applied) or any failure reads as unlinked.
-    setFlStatus(res.ok ? ((await res.json()) as FlStatus) : { linked: false });
-  } catch {
-    setFlStatus({ linked: false });
-  } finally {
-    loading = false;
-  }
+/** The link status, fetching it if it isn't known; null if FL's status
+ *  couldn't be read right now (try again later — never read it as unlinked). */
+export function ensureFlStatus(): Promise<FlStatus | null> {
+  if (status) return Promise.resolve(status);
+  loading ??= (async () => {
+    try {
+      const res = await fetch("/api/fl");
+      if (!res.ok) return null;
+      setFlStatus((await res.json()) as FlStatus);
+      return status;
+    } catch {
+      return null;
+    } finally {
+      loading = null;
+    }
+  })();
+  return loading;
 }
 
 export function useFlStatus(enabled: boolean): FlStatus | null {
@@ -42,7 +52,7 @@ export function useFlStatus(enabled: boolean): FlStatus | null {
     () => status,
     () => null,
   );
-  useEffect(() => { if (enabled) void load(); }, [enabled]);
+  useEffect(() => { if (enabled) void ensureFlStatus(); }, [enabled]);
   return enabled ? s : null;
 }
 

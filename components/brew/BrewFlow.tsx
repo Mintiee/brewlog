@@ -298,7 +298,7 @@ export function BrewFlow({ resetKey, startCoffee, rateStart, onRateStarted, onGo
     if (!rateTarget) return;
     const target = rateTarget;
     // Your own rating of your own cup → your FL journal, once it has saved.
-    const toFl = fl.ready && !target.guest;
+    const toFl = !target.guest;
     // Show "Rated." optimistically, but if the write finally fails (state is
     // already rolled back; the banner shows Retry) bounce back to the rate
     // step so it doesn't melt away looking saved.
