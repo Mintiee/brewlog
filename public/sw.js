@@ -15,7 +15,7 @@
 // Bump CACHE_VERSION whenever the caching strategy or precache list changes; old versioned
 // caches are pruned on activate.
 
-const CACHE_VERSION = "v6";
+const CACHE_VERSION = "v7";
 const CACHE = `brewlog-shell-${CACHE_VERSION}`;
 
 // Notification-tap mailbox (see notificationclick below and lib/notify/intent.ts,
