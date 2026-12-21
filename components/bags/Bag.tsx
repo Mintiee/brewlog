@@ -66,7 +66,7 @@ function BagPage({ coffee }: { coffee: Coffee }) {
       </header>
 
       {done ? (
-        <Farewell coffee={coffee} cups={cups} brews={brews} people={people} members={members} brewerName={brewerName} />
+        <Farewell coffee={coffee} cups={cups} brews={brews} people={people} members={members} brewerName={brewerName} grindUnit={config.grinder.unit} />
       ) : stat.remaining <= 0 ? (
         <section className={css.block}>
           <h2>Looks empty</h2>
@@ -217,9 +217,9 @@ function Freezer({ coffee, remaining, frozen, onSet }: { coffee: Coffee; remaini
   );
 }
 
-interface FarewellProps { coffee: Coffee; cups: Brew[]; brews: Brew[]; people: People; members: Profile[]; brewerName: (b: Brew) => string }
+interface FarewellProps { coffee: Coffee; cups: Brew[]; brews: Brew[]; people: People; members: Profile[]; brewerName: (b: Brew) => string; grindUnit: string }
 
-function Farewell({ coffee, cups, brews, people, members, brewerName }: FarewellProps) {
+function Farewell({ coffee, cups, brews, people, members, brewerName, grindUnit }: FarewellProps) {
   const best = bestCup(cups, brews, people, members);
   const s = best && cupScores(cupRows(best, brews), people, members);
   const notes = [...cups].reverse().flatMap((b) => cupRows(b, brews).map((r) => ({ id: r.id, note: r.note }))).filter((n) => n.note);
@@ -233,9 +233,7 @@ function Farewell({ coffee, cups, brews, people, members, brewerName }: Farewell
             <span>
               <span className={css.dim}>Your best cup, {ago(best.started_at)}</span><br />
               <b>{brewerName(best)}</b><br />
-              <span className={css.recipe}>
-                {best.dose} g · {best.water} g water{best.bypass > 0 && ` + ${best.bypass} g bypass`} · {best.temp}° · grind {best.grind}
-              </span>
+              <span className={css.dim}>{`${best.grind} ${grindUnit}, ${best.dose} g to ${best.water + (best.bypass || 0)} g, ${best.temp}°`}</span>
             </span>
             <Duo me={s.me?.stars ?? null} partner={s.partner?.stars ?? null} partnerName={people.partner} />
           </button>

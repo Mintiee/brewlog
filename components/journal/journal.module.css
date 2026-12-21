@@ -7,7 +7,7 @@
 .day i { width: 16px; height: 16px; border-radius: var(--r1); background: var(--c); }
 /* three or more: smaller, so they stay squares in a 44px cell */
 .calendar .many { gap: 2px; padding: 0; }
-.many i { width: 12px; height: 12px; border-radius: calc(var(--r1) / 2); }
+.many i { width: 12px; height: 12px; border-radius: var(--r1); }
 
 .dayGroup { scroll-margin-top: var(--top); }
 .cup { border-bottom: 1px solid var(--line); }

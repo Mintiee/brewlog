@@ -102,7 +102,7 @@ function Shell() {
         <main className={css.view} hidden={tab !== "shelf"}><Shelf /></main>
         <main className={css.view} hidden={tab !== "journal"}><Journal /></main>
         <nav className={css.nav}>
-          <CupBar />
+          <CupBar show={live.length ? "cup" : "all"} />
           <div className={css.tabs}>
             <button type="button" aria-current={tab === "shelf" ? "page" : undefined} onClick={() => goTab("shelf")}><Icon name="shelf" />Shelf</button>
             <button type="button" className={css.go} onClick={() => getNav().open({ kind: "brew" })}><Icon name="brew" />Brew</button>
@@ -111,7 +111,7 @@ function Shell() {
         </nav>
       </div>
       {entries.map((e) => <Layer key={e.key} leaving={e.leaving} top={e.key === top} label={LABEL[e.overlay.kind]}><Screen o={e.overlay} /></Layer>)}
-      {live.length > 0 && <div className={css.over}><CupBar over /></div>}
+      {live.length > 0 && <div className={css.over}><CupBar show="messages" /></div>}
       {/* iOS ignores the manifest's portrait orientation (see .rotate-lock in globals). */}
       <div className="rotate-lock" aria-hidden="true"><span className="rotate-lock-glyph">⟲</span><div className="rotate-lock-title">Rotate to portrait</div></div>
     </div>

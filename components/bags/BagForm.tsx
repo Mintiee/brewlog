@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { say } from "@/components/app/notice";
 import { Button, Page, TextInput, Tile } from "@/components/kit";
 import { gramsUsed, originCode, remainingGrams } from "@/lib/domain";
@@ -15,8 +14,6 @@ import type { Coffee } from "@/lib/types";
 import { BagFieldList } from "./BagFieldList";
 import { PhotoPicker } from "./PhotoPicker";
 import css from "./bags.module.css";
-
-const ImportSheet = dynamic(() => import("@/components/import/ImportSheet").then((m) => m.ImportSheet), { ssr: false });
 
 export function BagForm({ coffeeId }: { coffeeId?: string }) {
   const { coffees } = useApp();
@@ -88,7 +85,6 @@ function AddBag() {
   const [url, setUrl] = useState("");
   const [photo, setPhoto] = useState<string>();
   const [error, setError] = useState("");
-  const [importing, setImporting] = useState(false);
   // A new form each time it starts over, so opened rows close again.
   const [round, setRound] = useState(0);
   const saved = useRef(false);
@@ -159,7 +155,7 @@ function AddBag() {
   const missing = missingFields(fields);
   const scanned = source !== "manual";
   const from = source === "url" ? "the link" : "the bag";
-  const importButton = <Button look="plain" onClick={() => setImporting(true)}>Import a file</Button>;
+  const importButton = <Button look="plain" onClick={() => getNav().open({ kind: "import" })}>Import a file</Button>;
 
   return (
     <Page>
@@ -229,8 +225,6 @@ function AddBag() {
           {!scanned && <div className={css.stack}>{importButton}</div>}
         </>
       )}
-
-      {importing && <ImportSheet open={importing} onClose={() => setImporting(false)} />}
     </Page>
   );
 }

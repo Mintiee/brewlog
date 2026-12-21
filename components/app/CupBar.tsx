@@ -13,41 +13,43 @@ const ago = (ms: number) => {
 };
 
 /** The one place the app speaks: problems first, then what just happened, then the
- *  newest cup waiting for you. `over` is the copy shown on top of an open page or
- *  sheet, where only messages belong. */
-export function CupBar({ over }: { over?: boolean }) {
+ *  newest cup waiting for you. With a page or sheet open, messages move to a
+ *  second copy on top of it and the one underneath keeps to the cup. */
+export function CupBar({ show = "all" }: { show?: "all" | "messages" | "cup" }) {
   const { coffees, config, lastError, clearError, undoState, queuedCount } = useApp();
   const notice = useNotice();
   const now = useNow();
   const waiting = useWaiting(now);
 
-  if (lastError) return (
-    <div className={`${css.cupbar} ${css.wrap}`} key="error" role="alert">
-      <div className={css.main}><span className={css.text}><b>Something didn&apos;t save</b><small>{lastError.message}</small></span></div>
-      {lastError.retry && <button type="button" className={css.act} onClick={lastError.retry}>Retry</button>}
-      <IconButton icon="close" label="Dismiss" onClick={clearError} />
-    </div>
-  );
-
-  if (undoState) return (
-    <div className={css.cupbar} key={undoState.message} role="status">
-      <div className={css.main}><span className={css.text}><b>{undoState.message}</b></span></div>
-      <button type="button" className={css.act} onClick={undoState.undo}>Undo</button>
-    </div>
-  );
-
-  if (notice) {
-    const body = <>{notice.coffee && <Tile coffee={notice.coffee} />}<span className={css.text}><b>{notice.title}</b>{notice.sub && <small>{notice.sub}</small>}</span></>;
-    const { onOpen, undo } = notice;
-    return (
-      <div className={`${css.cupbar} ${css.wrap}`} key={`${notice.title}${notice.sub}`} role="status">
-        {onOpen ? <button type="button" className={css.main} onClick={() => { hush(); onOpen(); }}>{body}</button> : <div className={css.main}>{body}</div>}
-        {undo && <button type="button" className={css.act} onClick={() => { hush(); undo(); }}>Undo</button>}
+  if (show !== "cup") {
+    if (lastError) return (
+      <div className={`${css.cupbar} ${css.wrap}`} key="error" role="alert">
+        <div className={css.main}><span className={css.text}><b>Something didn&apos;t save</b><small>{lastError.message}</small></span></div>
+        {lastError.retry && <button type="button" className={css.act} onClick={lastError.retry}>Retry</button>}
+        <IconButton icon="close" label="Dismiss" onClick={clearError} />
       </div>
     );
-  }
 
-  if (over) return null;
+    if (undoState) return (
+      <div className={css.cupbar} key={undoState.message} role="status">
+        <div className={css.main}><span className={css.text}><b>{undoState.message}</b></span></div>
+        <button type="button" className={css.act} onClick={undoState.undo}>Undo</button>
+      </div>
+    );
+
+    if (notice) {
+      const body = <>{notice.coffee && <Tile coffee={notice.coffee} />}<span className={css.text}><b>{notice.title}</b>{notice.sub && <small>{notice.sub}</small>}</span></>;
+      const { onOpen, undo } = notice;
+      return (
+        <div className={`${css.cupbar} ${css.wrap}`} key={`${notice.title}${notice.sub}`} role="status">
+          {onOpen ? <button type="button" className={css.main} onClick={() => { hush(); onOpen(); }}>{body}</button> : <div className={css.main}>{body}</div>}
+          {undo && <button type="button" className={css.act} onClick={() => { hush(); undo(); }}>Undo</button>}
+        </div>
+      );
+    }
+
+  }
+  if (show === "messages") return null;
   const cup = waiting[0];
   const queued = queuedCount > 0 ? "saved on this phone until you're online" : "";
   if (cup) {

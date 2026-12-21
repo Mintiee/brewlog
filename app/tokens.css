@@ -1,5 +1,5 @@
 /* The whole visual vocabulary. Component CSS uses these and nothing else:
-   no raw colours, font sizes or radii (eslint and `npm run check:css` enforce it). */
+   no raw colours, font sizes or radii (components/styles.test.ts enforces it). */
 :root {
   /* Near-black and cream. Colour comes from the coffees (coffeeTones). */
   --bg: #111010;
