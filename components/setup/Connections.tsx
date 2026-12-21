@@ -4,7 +4,7 @@ import { Button, Section, Switch, TextInput } from "@/components/kit";
 import { useAppActions, useAppSelector } from "@/lib/store/AppContext";
 import { detectProvider } from "@/lib/llm/detect";
 import { setFlStatus, useFlStatus } from "@/lib/fl/useFlLink";
-import { disablePush, enablePush, fetchState, permission, pushSupported, setNudgePref, type NudgeState } from "@/lib/notify/client";
+import { disablePush, enablePush, fetchState, isSubscribed, permission, pushSupported, setNudgePref, type NudgeState } from "@/lib/notify/client";
 import { Item } from "./Item";
 import css from "./setup.module.css";
 
@@ -123,16 +123,17 @@ function Reminders() {
   const [state, setState] = useState<NudgeState | null>(null);
   // Settings only mounts on the client, so the live permission can be read at once.
   const [perm, setPerm] = useState(permission);
+  const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const supported = pushSupported();
 
-  useEffect(() => { void fetchState().then(setState); }, []);
+  useEffect(() => { void fetchState().then(setState); void isSubscribed().then(setOn); }, []);
 
-  const toggle = useCallback((on: boolean) => {
+  const toggle = useCallback((want: boolean) => {
     if (busy) return;
     setBusy(true);
-    if (!on) {
-      void disablePush().then(() => { setPerm(permission()); setBusy(false); });
+    if (!want) {
+      void disablePush().then(async () => { setOn(await isSubscribed()); setBusy(false); });
       return;
     }
     // Must stay inside the tap: iOS rejects a permission prompt that isn't.
@@ -140,6 +141,7 @@ function Reminders() {
     if (!key) { setBusy(false); return; }
     void enablePush(key).then(async (r) => {
       setPerm(permission());
+      setOn(await isSubscribed());
       if (r === "granted") setState(await fetchState());
       setBusy(false);
     });
@@ -150,7 +152,6 @@ function Reminders() {
     void setNudgePref(patch);
   };
 
-  const on = perm === "granted";
   const value = !supported ? "Unavailable" : on ? "On" : perm === "denied" ? "Blocked" : "Off";
 
   return (

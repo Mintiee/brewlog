@@ -19,12 +19,15 @@ import css from "./app.module.css";
 // Opened deliberately and warmed on idle, so they stay out of the first download.
 const loadBag = () => import("@/components/bags/Bag");
 const loadBagForm = () => import("@/components/bags/BagForm");
+const loadImport = () => import("@/components/import/ImportSheet");
+const loadStats = () => import("@/components/journal/Stats");
 const loadSettings = () => import("@/components/setup/Settings");
 const Bag = dynamic(() => loadBag().then((m) => m.Bag), { ssr: false });
 const BagForm = dynamic(() => loadBagForm().then((m) => m.BagForm), { ssr: false });
+const ImportSheet = dynamic(() => loadImport().then((m) => m.ImportSheet), { ssr: false });
 const Settings = dynamic(() => loadSettings().then((m) => m.Settings), { ssr: false });
 
-const LABEL: Record<Overlay["kind"], string> = { bag: "Bag", "bag-form": "Bag details", brew: "Brew", cup: "Cup", settings: "Settings" };
+const LABEL: Record<Overlay["kind"], string> = { bag: "Bag", "bag-form": "Bag details", brew: "Brew", cup: "Cup", settings: "Settings", import: "Import coffees" };
 
 function Screen({ o }: { o: Overlay }) {
   switch (o.kind) {
@@ -33,6 +36,7 @@ function Screen({ o }: { o: Overlay }) {
     case "brew": return <BrewSheet coffeeId={o.coffeeId} editBrewId={o.editBrewId} />;
     case "cup": return <CupSheet brewId={o.brewId} />;
     case "settings": return <Settings />;
+    case "import": return <ImportSheet open onClose={() => getNav().close()} />;
   }
 }
 
@@ -53,7 +57,7 @@ function Shell() {
   const [floor, setFloor] = useState(false);
   useEffect(() => { const t = setTimeout(() => setFloor(true), SPLASH_FLOOR_MS); return () => clearTimeout(t); }, []);
   useEffect(() => {
-    const t = setTimeout(() => { void loadBag(); void loadBagForm(); void loadSettings(); }, 1500);
+    const t = setTimeout(() => { void loadBag(); void loadBagForm(); void loadSettings(); void loadStats(); }, 1500);
     return () => clearTimeout(t);
   }, []);
 
