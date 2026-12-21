@@ -1,13 +1,7 @@
 .header { margin: var(--s1) var(--s1) var(--s5); }
 .header h1 { font-size: var(--t5); font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; }
 
-/* 28 days, a small square per cup */
-.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s1); margin-top: var(--s4); }
-.calendar .day { height: 34px; flex-wrap: wrap; align-content: center; border-radius: var(--r1); background: var(--up); display: flex; gap: 3px; justify-content: center; align-items: center; padding: 0 var(--s1); }
-.day i { width: 16px; height: 16px; border-radius: var(--r1); background: var(--c); }
-/* three or more: smaller, so they stay squares in a 44px cell */
-.calendar .many { gap: 2px; padding: 0; }
-.many i { width: 12px; height: 12px; border-radius: var(--r1); }
+.calendar { display: flex; margin: var(--s5) var(--s1) 0; }
 
 .dayGroup { scroll-margin-top: var(--top); }
 .cup { border-bottom: 1px solid var(--line); }

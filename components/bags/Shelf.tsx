@@ -1,6 +1,6 @@
 "use client";
 import { useDeferredValue, useMemo, useState } from "react";
-import { Button, Duo, Empty, Icon, IconButton, Row, Section, TextInput, Tile } from "@/components/kit";
+import { Button, DaySquares, Duo, Empty, Icon, IconButton, Row, Section, TextInput, Tile } from "@/components/kit";
 import { goTab } from "@/components/app/tabs";
 import { peopleOf } from "@/lib/brew/cup";
 import { coffeeStatus, cupsLeft, todayMidnightMs } from "@/lib/domain";
@@ -8,7 +8,7 @@ import { coffeeHaystack, filterCoffees, isFilterActive, originFacets, roasterFac
 import { useCoffeeStats } from "@/lib/hooks/useCoffeeStats";
 import { getNav } from "@/lib/nav/useNav";
 import { bagAverages, daysUntilReady, shelfSections, stripDays, type ShelfBag } from "@/lib/shelf/shelf";
-import { useApp, useCoffeeTones } from "@/lib/store/AppContext";
+import { useApp } from "@/lib/store/AppContext";
 import type { Brew, Coffee } from "@/lib/types";
 import css from "./bags.module.css";
 
@@ -139,19 +139,16 @@ export function Shelf() {
 
 /** The last two weeks, today on the right, one square a day. Opens the Journal. */
 function Strip({ brews, coffees }: { brews: Brew[]; coffees: Coffee[] }) {
-  const tones = useCoffeeTones();
   const byId = new Map(coffees.map((c) => [c.id, c]));
-  const days = stripDays(brews, todayMidnightMs());
+  const today = todayMidnightMs();
+  const days = stripDays(brews, today).map((ids, i, all) => {
+    const d = new Date(today);
+    d.setDate(d.getDate() - (all.length - 1 - i));
+    return { at: d.getTime(), coffees: ids.map((id) => byId.get(id) ?? { notes: [] }) };
+  });
   return (
     <button type="button" className={css.strip} aria-label="Cups in the last two weeks. Open the journal" onClick={() => goTab("journal")}>
-      {days.map((ids, i) => (
-        <i key={i}>
-          {ids.map((id, j) => {
-            const c = byId.get(id);
-            return c && <u key={j} style={{ "--c": tones(c.notes).base } as React.CSSProperties} />;
-          })}
-        </i>
-      ))}
+      <DaySquares days={days} />
       <Icon name="chev" />
     </button>
   );

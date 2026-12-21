@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
-import { Button, Duo, Row, Section, Tile, useToneStyle } from "@/components/kit";
+import { Button, DaySquares, Duo, Row, Section, Tile, type DaySquare } from "@/components/kit";
 import { journalDateText, todayMidnightMs } from "@/lib/domain";
 import { peopleOf } from "@/lib/brew/cup";
 import { getNav } from "@/lib/nav/useNav";
@@ -12,7 +12,6 @@ import css from "./journal.module.css";
 // Display only: Stats still sees every cup.
 const CHUNK_DAYS = 90;
 const CALENDAR_DAYS = 28;
-const DAY_MS = 86_400_000;
 
 export function Cups() {
   const brews = useAppSelector((s) => s.brews);
@@ -20,7 +19,6 @@ export function Cups() {
   const config = useAppSelector((s) => s.config);
   const profile = useAppSelector((s) => s.profile);
   const members = useAppSelector((s) => s.members);
-  const tone = useToneStyle();
   const [windowDays, setWindowDays] = useState(CHUNK_DAYS);
   const dayEls = useRef(new Map<number, HTMLElement>());
 
@@ -36,6 +34,20 @@ export function Cups() {
 
   const visible = days.filter((d) => d.daysAgo < windowDays);
   const older = days[visible.length];
+
+  const calendar: DaySquare[] = Array.from({ length: CALENDAR_DAYS }, (_, i) => {
+    const daysAgo = CALENDAR_DAYS - 1 - i;
+    const list = byDay.get(daysAgo) ?? [];
+    const day = new Date(today);
+    day.setDate(day.getDate() - daysAgo); // not minus 24 h: clocks change
+    const at = day.getTime();
+    return {
+      at,
+      coffees: list.map((c) => coffeeById.get(c.brew.coffee_id) ?? { notes: [] }),
+      label: `${dayName(daysAgo, at)}: ${list.length} ${list.length === 1 ? "cup" : "cups"}`,
+      onClick: list.length ? () => dayEls.current.get(daysAgo)?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined,
+    };
+  });
 
   const row = (cup: JournalCup, when?: string) => {
     const coffee = coffeeById.get(cup.brew.coffee_id);
@@ -60,21 +72,7 @@ export function Cups() {
   return (
     <>
       <div className={css.calendar} role="group" aria-label={`The last ${CALENDAR_DAYS} days, coloured by coffee`}>
-        {Array.from({ length: CALENDAR_DAYS }, (_, i) => {
-          const daysAgo = CALENDAR_DAYS - 1 - i;
-          const list = byDay.get(daysAgo);
-          if (!list) return <span key={daysAgo} className={css.day} />;
-          const name = dayName(daysAgo, today - daysAgo * DAY_MS);
-          return (
-            <button
-              key={daysAgo} type="button" className={list.length > 2 ? `${css.day} ${css.many}` : css.day}
-              aria-label={`${name}: ${list.length} ${list.length === 1 ? "cup" : "cups"}`}
-              onClick={() => dayEls.current.get(daysAgo)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            >
-              {list.map((c) => <i key={c.id} style={tone(coffeeById.get(c.brew.coffee_id) ?? { notes: [] })} />)}
-            </button>
-          );
-        })}
+        <DaySquares days={calendar} />
       </div>
 
       {waiting.length > 0 && <Section title="To rate">{waiting.map((c) => row(c, journalDateText(c.at)))}</Section>}
