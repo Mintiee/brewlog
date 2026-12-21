@@ -34,7 +34,7 @@ function About({ coffee, more }: { coffee: Coffee; more?: string }) {
   const tones = useCoffeeTones();
   return (
     <>
-      {[...coffee.varietals, more].filter((x) => x && x !== "—").join(", ")}
+      <span className={css.kind}>{[...coffee.varietals, more].filter((x) => x && x !== "—").join(", ")}</span>
       {coffee.notes.length > 0 && (
         <span className={css.notes}>
           {coffee.notes.map((n) => <span key={n} style={{ "--c": tones([n]).base } as React.CSSProperties}>{n}</span>)}
@@ -94,7 +94,7 @@ export function Shelf() {
     bags.length > 0 && (
       <Section title={title}>
         {bags.map((b) => (
-          <Row key={b.coffee.id} lead={<Origin coffee={b.coffee} />} title={<Name coffee={b.coffee} />} sub={<About coffee={b.coffee} more={frozenToo(b)} />} end={end(b)} onClick={() => openBag(b.coffee.id)} />
+          <Row key={b.coffee.id} lead={<Origin coffee={b.coffee} />} title={<Name coffee={b.coffee} />} sub={<About coffee={b.coffee} more={frozenToo(b)} />} end={<span className={css.end}>{end(b)}</span>} onClick={() => openBag(b.coffee.id)} />
         ))}
       </Section>
     );

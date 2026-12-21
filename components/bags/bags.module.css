@@ -12,15 +12,18 @@
 .card { display: flex; align-items: center; margin-bottom: var(--s2); border-radius: var(--r3); background: var(--up); }
 .card > .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s3); padding: var(--s3) 0 var(--s3) var(--s3); border-radius: var(--r3); }
 .cardText { flex: 1; min-width: 0; }
-.cardText b { display: block; font-size: var(--t4); font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; }
-.cardText small { display: block; font-size: var(--t2); color: var(--dim); }
+/* two sizes only: the name, and everything else */
+.cardText b { display: block; font-size: var(--t3); font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
+.cardText small { display: block; font-size: var(--t1); color: var(--dim); }
 /* the roaster stays whole: beside the name if it fits, else on the next line */
 .name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s2); white-space: normal; }
-.name small { line-height: 1.4; font-size: var(--t2); font-weight: 400; letter-spacing: 0; color: var(--dim); }
-.brew { flex: none; align-self: stretch; width: 72px; display: grid; place-content: center; justify-items: center; gap: var(--s1); border-radius: var(--r3); text-align: center; }
+.name small { font-size: var(--t1); line-height: 1.4; font-weight: 400; letter-spacing: 0; color: var(--dim); }
+.brew { flex: none; align-self: stretch; width: 68px; display: grid; place-content: center; justify-items: center; gap: var(--s1); border-radius: var(--r3); text-align: center; }
 .brew small, .origin small { font-size: var(--t1); line-height: 1.2; color: var(--dim); }
-.origin { flex: none; width: 60px; display: grid; justify-items: center; gap: var(--s1); text-align: center; overflow-wrap: anywhere; }
-.notes { display: flex; flex-wrap: wrap; column-gap: var(--s2); margin-top: 2px; font-size: var(--t1); color: var(--ink); }
+.origin { flex: none; width: 60px; display: grid; justify-items: center; gap: var(--s1); text-align: center; }
+.notes { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: var(--s1); font-size: var(--t1); line-height: 1.4; color: var(--ink); }
+.kind { display: block; font-size: var(--t1); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.end { font-size: var(--t1); }
 .notes span { display: flex; align-items: center; gap: 5px; }
 .notes span::before { content: ""; width: 7px; height: 7px; border-radius: var(--round); background: var(--c); flex: none; }
 .calm { margin: var(--s2) var(--s1); font-size: var(--t2); color: var(--dim); }
