@@ -21,9 +21,10 @@
 .cupbar small { display: block; font-size: var(--t2); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cupbar.wrap small { white-space: normal; }
 .cupbar .act { align-self: stretch; padding: 0 var(--s4); font-weight: 700; }
-/* Over an open page or sheet: at the top, clear of the sheet's own button. */
-.over { position: absolute; inset: calc(var(--top) + var(--s2)) var(--s2) auto; z-index: 20; }
-.over .cupbar { box-shadow: 0 12px 40px var(--scrim); }
+/* Messages: exactly where the cup bar sits above the tabs, which also clears a sheet's
+   button. --lift is a sheet's footer plus the keyboard, for when those are taller. */
+.over { position: absolute; inset: auto var(--s4) max(calc(var(--bot) + 66px), calc(var(--lift, 0px) - 8px)); z-index: 20; }
+.over .cupbar { margin-bottom: 0; box-shadow: 0 12px 40px var(--scrim); }
 @keyframes rise { from { transform: translateY(40px) scale(0.94); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) { .root *, .root { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

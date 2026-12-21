@@ -58,6 +58,17 @@ interface SheetProps {
 export function Sheet({ head, foot, style, children }: SheetProps) {
   const kb = useKeyboardInset();
   const [dy, setDy] = useState<number | null>(null);
+  const footRef = useRef<HTMLDivElement>(null);
+  const hasFoot = !!foot;
+  // Messages sit above the footer and the keyboard, so they need to know how tall those are.
+  useEffect(() => {
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--lift", `${(footRef.current?.offsetHeight ?? 0) + kb}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    if (footRef.current) watch.observe(footRef.current);
+    return () => { watch.disconnect(); root.style.removeProperty("--lift"); };
+  }, [kb, hasFoot]);
   const drag = useRef<{ x: number; y: number; t: number; on: boolean } | null>(null);
 
   const handlers = {
@@ -94,7 +105,7 @@ export function Sheet({ head, foot, style, children }: SheetProps) {
       >
         <div className={css.head} {...handlers}><div className={css.grip} />{head}</div>
         <div className={css.body}>{children}</div>
-        {foot && <div className={css.foot}>{foot}</div>}
+        {foot && <div ref={footRef} className={css.foot}>{foot}</div>}
       </div>
     </>
   );

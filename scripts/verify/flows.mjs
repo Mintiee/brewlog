@@ -27,7 +27,8 @@ async function open({ width = 390, height = 844, path = "/" } = {}) {
   return p;
 }
 const settle = (p) => p.waitForTimeout(450); // --move, plus a little
-const bar = (p) => p.locator("nav").innerText();
+// A message, or the waiting cup in the tab bar when there is none.
+const bar = async (p) => (await p.locator("nav, [role=status], [role=alert]").allInnerTexts()).join("\n");
 const top = (p) => p.locator("[role=dialog]").last();
 const layers = (p) => p.locator("[role=dialog]").count();
 const tap = (scope, name, exact = true) => scope.getByRole("button", { name, exact }).first().click();
@@ -134,7 +135,14 @@ const flows = {
     await ice.focus();
     await p.keyboard.press("End");
     ok("all of it into the freezer", /Brew from the freezer/.test(await top(p).innerText()));
+    const at = async () => { await settle(p); return Math.round((await p.getByRole("status").boundingBox()).y); };
+    const over = await at();
+    await p.goBack();
+    const under = await at();
+    ok(`a message stays put when the page closes (${over}, ${under})`, over === under && over > 600);
     await tap(p, "Undo");
+    await p.locator("main:visible").getByRole("button", { name: /Hamasho Sey/ }).click();
+    await settle(p);
     ok("and undone", /Brew this/.test(await top(p).innerText()));
     await tap(top(p), "More");
     await tap(top(p), "Mark as finished");
