@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { noteIcon, coffeeColor, coffeeTones, FAMILY_TONES, NOTE_COLORS, processCategory, setLearnedNotes, isNoteKnown, unknownNotes } from "./index";
+import { noteIcon, coffeeTones, FAMILY_TONES, NOTE_COLORS, processCategory, setLearnedNotes, isNoteKnown, unknownNotes } from "./index";
 
 // ---- Lexicon spot-checks ----
 
@@ -139,11 +139,6 @@ describe("coffeeTones", () => {
     expect(coffeeTones([]).base).toBe(NOTE_COLORS.drop);
     expect(coffeeTones(["xyzzy"])).toEqual(coffeeTones([]));
   });
-
-  it("coffeeColor is the ground", () => {
-    expect(coffeeColor(["cherry", "chocolate"])).toBe(NOTE_COLORS.redfruit);
-  });
-
   it("keeps the mark readable on every ground and pairing", () => {
     const lum = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)

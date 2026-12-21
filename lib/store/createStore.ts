@@ -6,7 +6,7 @@
  * AppProvider held 15 useState slots and handed a fresh object literal to a single
  * context. Every consumer therefore re-rendered on *any* state change — a queued-write
  * counter ticking re-rendered every shelf row and every journal card, because
- * useCoffeeColor subscribes each of them to the whole context.
+ * useCoffeeTones subscribes each of them to the whole context.
  *
  * With an external store, components subscribe through a selector and only re-render
  * when their slice changes. It also makes the action identities permanently stable:

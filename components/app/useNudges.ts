@@ -24,7 +24,9 @@ export function useNudges(open: (url: string) => void) {
     // Cold open. A mailbox entry describes the same tap as the launch URL, so it wins
     // and the query is only a fallback (an older worker, or no Cache Storage).
     const query = window.location.search;
-    if (query) window.history.replaceState(window.history.state, "", window.location.pathname);
+    // null, not history.state: Next ignores a change that carries its own state, and
+    // would later put the query back.
+    if (query) window.history.replaceState(null, "", window.location.pathname);
     void takeNudgeIntent().then((i) => {
       if (!alive) return;
       if (i) open(i.url);

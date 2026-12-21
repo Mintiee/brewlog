@@ -1,6 +1,5 @@
 // Flavour-note categorisation — 3-tier: learned cache (LLM-validated) → lexicon → "other"
 
-import type { CSSProperties } from "react";
 
 // ---- Colour-space helpers (no external deps) ----
 
@@ -125,10 +124,6 @@ export function noteIcon(note: string): FlavourFamily {
   return "drop";
 }
 
-export function noteColor(note: string): string {
-  return NOTE_COLORS[noteIcon(note)] ?? NOTE_COLORS.drop;
-}
-
 export function familyColor(fam: FlavourFamily | string): string {
   return NOTE_COLORS[fam as FlavourFamily] ?? NOTE_COLORS.drop;
 }
@@ -148,27 +143,6 @@ export function processCategory(process: string): ProcessCategory {
   if (/wash/.test(p)) return "washed";
   if (/natural|\bdry|dried/.test(p)) return "natural";
   return "other";   // honey, anaerobic, experimental — everything less clean than natural
-}
-
-// Subtle overlay textures. Painted on a span layered above the tile fill, so they
-// read against any flavour colour while leaving flags/initials legible.
-export function processTexture(process: string): CSSProperties {
-  switch (processCategory(process)) {
-    case "natural": // speckled — evokes fruit/skin contact of dry processing
-      return {
-        backgroundImage: "radial-gradient(circle, rgba(0,0,0,0.28) 1px, transparent 1.6px)",
-        backgroundSize: "5px 5px",
-      };
-    case "other": // dense dark cross-hatch — aggressively flags honey/experimental/uncommon
-      return {
-        backgroundImage:
-          "repeating-linear-gradient(45deg, rgba(0,0,0,0.32) 0 1px, transparent 1px 4px), " +
-          "repeating-linear-gradient(-45deg, rgba(0,0,0,0.32) 0 1px, transparent 1px 4px)",
-      };
-    case "washed": // clean — no overlay
-    default:
-      return {};
-  }
 }
 
 export function isNoteKnown(note: string): boolean {
@@ -235,7 +209,3 @@ export function coffeeTones(notes: string[]): CoffeeTones {
   return { base: NOTE_COLORS[ground], mark: oklchToHex(0.33, Math.min(mc, 0.07), hue) };
 }
 
-/** Just the ground colour, for marks too small to carry two (day squares, dots). */
-export function coffeeColor(notes: string[]): string {
-  return coffeeTones(notes).base;
-}

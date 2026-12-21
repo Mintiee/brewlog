@@ -214,13 +214,6 @@ export function coffeeStatus(coffee: Coffee, brews: Brew[] = []): FreshStatus {
   );
 }
 
-export function freshColor(state: string): string {
-  if (state === "peak") return "var(--accent)";
-  if (state === "resting") return "var(--rest)";
-  if (state === "frozen") return "var(--frozen)";
-  return "var(--fade)";
-}
-
 // ---------- Inventory ----------
 
 export const CUP_GRAMS = 12.5;  // default serving size; override via setServingGrams
@@ -318,39 +311,6 @@ export function roasterSuggestions(input: string, coffees: Coffee[], limit = 3):
 export function brewRating(b: Brew): number {
   if (b.stars2 != null && b.stars != null) return (b.stars + b.stars2) / 2;
   return b.stars ?? 0;
-}
-
-/** Average star rating across a coffee's rated brews (split halves count
- *  separately — they're independent ratings). null when nothing is rated. */
-export function bagAvgRating(coffeeId: string, brews: Brew[]): number | null {
-  const ratings = brews
-    .filter((b) => b.coffee_id === coffeeId && !b.pending && b.stars != null)
-    .map(brewRating);
-  if (!ratings.length) return null;
-  return ratings.reduce((s, r) => s + r, 0) / ratings.length;
-}
-
-/** bagAvgRating for every coffee in one pass over brews — for lists, where calling
- *  it per row rescans every brew each time. Coffees with no rated brew are absent. */
-export function bagAvgRatings(brews: Brew[]): Map<string, number> {
-  const sums = new Map<string, { total: number; n: number }>();
-  for (const b of brews) {
-    if (b.pending || b.stars == null) continue;
-    const s = sums.get(b.coffee_id) ?? { total: 0, n: 0 };
-    s.total += brewRating(b);
-    s.n++;
-    sums.set(b.coffee_id, s);
-  }
-  const out = new Map<string, number>();
-  sums.forEach(({ total, n }, id) => out.set(id, total / n));
-  return out;
-}
-
-export function lastBrewOf(coffeeId: string, brews: Brew[]): Brew | null {
-  const rated = brews
-    .filter((b) => b.coffee_id === coffeeId && !b.pending)
-    .sort((a, b) => parseTs(b.started_at) - parseTs(a.started_at));
-  return rated[0] ?? null;
 }
 
 /** Most recent non-pending brew of a coffee, optionally scoped to a brewer,
@@ -602,20 +562,6 @@ export function rateBelongsTo(
   return ownerName != null && normName(ownerName) === normName(profile.name);
 }
 
-// ---------- Time helpers ----------
-
-export function sinceText(ts: string | number): string {
-  const ms = parseTs(ts);
-  if (!ms) return "just now";
-  const m = Math.round((Date.now() - ms) / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60), mm = m % 60;
-  if (h < 24) return `${h}h${mm ? ` ${mm}m` : ""} ago`;
-  const d = Math.floor(h / 24);
-  return `${d} ${d === 1 ? "day" : "days"} ago`;
-}
-
 export function daysAgoFromStartedAt(startedAt: string | number, todayMs: number = todayMidnightMs()): number {
   // Compare calendar days in local time (not a rolling 24h window), so a brew
   // logged late last night reads as "yesterday", not "today". Math.round (not
@@ -684,50 +630,6 @@ export function journalDateText(ms: number): string {
   });
 }
 
-// ---------- Shelf consumption estimate ----------
-
-/** Average grams of coffee consumed per day, household-wide, over the last
- *  `windowDays` (or the shorter span of available brew history). Counts all
- *  brews — the dose was consumed regardless of whether the brew was rated.
- *  Returns 0 when there's no brew history in the window. */
-export function avgDailyGrams(brews: Brew[], windowDays = 14): number {
-  if (!brews.length) return 0;
-  const now = Date.now();
-  const cutoff = now - windowDays * 86400000;
-  let sum = 0;
-  let earliest = now;
-  // Same split-session dedup as gramsUsed: one physical brew = one dose for weight.
-  const seenSessions = new Set<string>();
-  for (const b of brews) {
-    const ts = parseTs(b.started_at);
-    if (ts < earliest) earliest = ts;
-    if (b.session_id) {
-      if (seenSessions.has(b.session_id)) continue;
-      seenSessions.add(b.session_id);
-    }
-    if (ts >= cutoff) sum += b.dose || 0;
-  }
-  if (sum === 0) return 0;
-  const span = Math.min(windowDays, Math.max(1, Math.ceil((now - earliest) / 86400000)));
-  return sum / span;
-}
-
-export function formatWeight(grams: number): string {
-  if (grams >= 1000) {
-    const kg = grams / 1000;
-    // trim trailing zeros: 2.10 -> "2.1", 2.00 -> "2"
-    return `${parseFloat(kg.toFixed(2))}kg`;
-  }
-  return `${Math.round(grams)}g`;
-}
-
-export function formatDaysWorth(days: number): string {
-  if (days > 365) return "plenty left";
-  if (days > 60) return `~${Math.round(days / 30)}m left`;
-  if (days >= 14) return `~${Math.round(days / 7)}w left`;
-  return `~${Math.round(days)}d left`;
-}
-
 // ---------- Recipe defaults ----------
 
 const ROAST_TEMP_NUDGE: Record<string, number> = {
@@ -744,16 +646,6 @@ export function defaultsFor(coffee: Coffee | null, brewer: Brewer): Recipe {
   const bypass = brewer.bypass ? total - water : 0;
   const ratio = total / dose;
   return { dose, ratio, water, bypass, temp, grind: brewer.grind, water_type: "" };
-}
-
-// ---------- Greeting ----------
-
-export function baseGreeting(): string {
-  const h = new Date().getHours();
-  if (h < 5) return "Late night";
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
 }
 
 // ---------- Origin helpers ----------

@@ -18,4 +18,6 @@ Read `README.md` (goal, principles, screens) and open `mock.html` first. Then:
 
 **Running it.** With no `.env.local` the app runs on sample data (a `Kris` is included). In a worktree, symlink `node_modules` from the main checkout and use `node node_modules/next/dist/bin/next dev --webpack -p <your port>`. Check at 390×844 and 360×640 with Playwright from `@playwright/test`. Look at your screenshots.
 
-**Done means:** `tsc --noEmit` clean, `eslint` clean on your files, `vitest run` green, screenshots looked at, committed on your branch in logical commits with a clear why. Do not delete old components; that happens after the merge.
+**Done means:** `tsc --noEmit` clean, `eslint` clean on your files, `vitest run` green, screenshots looked at, committed on your branch in logical commits with a clear why.
+
+`components/styles.test.ts` fails on made-up sizes, colours and inline styles. `scripts/verify/flows.mjs` drives the main tasks in a browser.

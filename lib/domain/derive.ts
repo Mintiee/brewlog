@@ -70,30 +70,6 @@ function gramsUsedByCoffee(brews: Brew[]): Map<string, number> {
 }
 
 /**
- * Most recent non-pending brew per coffee, in a single pass.
- *
- * Equivalent to calling `lastBrewOf` for each coffee, which filters and sorts the whole
- * brew list every time — once per row in the brew picker. Ties resolve to the earlier
- * entry, matching the stable descending sort in `lastBrewOf`.
- */
-export function lastBrewByCoffee(brews: Brew[]): Map<string, Brew> {
-  const best = new Map<string, Brew>();
-  const bestTs = new Map<string, number>();
-
-  for (const b of brews) {
-    if (b.pending) continue;
-    const id = b.coffee_id;
-    const ts = typeof b.started_at === "number" ? b.started_at : parseInt(b.started_at, 10);
-    const prev = bestTs.get(id);
-    if (prev === undefined || ts > prev) {
-      bestTs.set(id, ts);
-      best.set(id, b);
-    }
-  }
-  return best;
-}
-
-/**
  * Weights + freshness for every coffee, keyed by id.
  *
  * `todayMs` is passed in rather than read from the clock so the result is a pure

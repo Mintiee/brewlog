@@ -1,10 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   coffeeStatus, remainingGrams, frozenGramsOf, activeGrams, cupsLeft,
-  gramsUsed, avgDailyGrams,
-  brewRating, lastBrewOf, previousBrewFor, recipeDelta, pendingBrews, sinceText, defaultsFor, roastedDaysAgo,
-  roasterKey, distinctRoasters, canonicalRoaster, roasterSuggestions, bagAvgRating, bagAvgRatings,
-  effectiveDaysAgo, restDaysAt, restForBrew,
+  gramsUsed, brewRating, previousBrewFor, recipeDelta, pendingBrews, defaultsFor, roastedDaysAgo,
+  roasterKey, distinctRoasters, canonicalRoaster, roasterSuggestions, effectiveDaysAgo, restDaysAt, restForBrew,
   setRestWindow, setServingGrams, daysAgoFromStartedAt, todayISO, daysAgoISO,
   setRoasterWindows, getRoasterWindows, resolveWindows,
   sessionDeleteIds, shouldUnarchiveAfterDelete, shouldUnarchiveAfterEdit,
@@ -162,45 +160,6 @@ describe("coffeeStatus", () => {
   });
 });
 
-describe("split-session dedup (gramsUsed / avgDailyGrams)", () => {
-  it("gramsUsed counts a split session's dose only once", () => {
-    // One 22g OXO brew → two rows sharing session_id. Should deduct 22g, not 44g.
-    const brews = [
-      makeBrew({ id: "b1", coffee_id: "c1", dose: 22, session_id: "s1" }),
-      makeBrew({ id: "b2", coffee_id: "c1", dose: 22, session_id: "s1" }),
-    ];
-    expect(gramsUsed("c1", brews)).toBe(22);
-  });
-
-  it("gramsUsed counts two different sessions independently", () => {
-    const brews = [
-      makeBrew({ id: "b1", coffee_id: "c1", dose: 22, session_id: "s1" }),
-      makeBrew({ id: "b2", coffee_id: "c1", dose: 22, session_id: "s1" }),
-      makeBrew({ id: "b3", coffee_id: "c1", dose: 22, session_id: "s2" }),
-      makeBrew({ id: "b4", coffee_id: "c1", dose: 22, session_id: "s2" }),
-    ];
-    expect(gramsUsed("c1", brews)).toBe(44); // two physical brews, 22g each
-  });
-
-  it("gramsUsed counts solo brews (no session_id) normally", () => {
-    const brews = [
-      makeBrew({ id: "b1", coffee_id: "c1", dose: 15, session_id: null }),
-      makeBrew({ id: "b2", coffee_id: "c1", dose: 15, session_id: null }),
-    ];
-    expect(gramsUsed("c1", brews)).toBe(30);
-  });
-
-  it("avgDailyGrams counts a split session's dose only once", () => {
-    const now = Date.now();
-    const brews = [
-      makeBrew({ id: "b1", dose: 22, session_id: "s1", started_at: String(now) }),
-      makeBrew({ id: "b2", dose: 22, session_id: "s1", started_at: String(now) }),
-    ];
-    // 22g over 1 day = 22g/day (not 44g)
-    expect(avgDailyGrams(brews, 14)).toBeCloseTo(22, 0);
-  });
-});
-
 describe("inventory", () => {
   it("remaining = grams - sum of all brews (incl pending)", () => {
     const c = makeCoffee({ grams: 250 });
@@ -232,15 +191,36 @@ describe("brewRating", () => {
   });
 });
 
-describe("lastBrewOf / pendingBrews", () => {
-  it("lastBrewOf skips pending", () => {
+describe("split-session dedup (gramsUsed)", () => {
+  it("gramsUsed counts a split session's dose only once", () => {
+    // One 22g OXO brew → two rows sharing session_id. Should deduct 22g, not 44g.
     const brews = [
-      makeBrew({ id: "b1", coffee_id: "c1", pending: true, started_at: String(Date.now()) }),
-      makeBrew({ id: "b2", coffee_id: "c1", pending: false, started_at: String(Date.now() - 86400000) }),
+      makeBrew({ id: "b1", coffee_id: "c1", dose: 22, session_id: "s1" }),
+      makeBrew({ id: "b2", coffee_id: "c1", dose: 22, session_id: "s1" }),
     ];
-    const result = lastBrewOf("c1", brews);
-    expect(result?.id).toBe("b2");
+    expect(gramsUsed("c1", brews)).toBe(22);
   });
+
+  it("gramsUsed counts two different sessions independently", () => {
+    const brews = [
+      makeBrew({ id: "b1", coffee_id: "c1", dose: 22, session_id: "s1" }),
+      makeBrew({ id: "b2", coffee_id: "c1", dose: 22, session_id: "s1" }),
+      makeBrew({ id: "b3", coffee_id: "c1", dose: 22, session_id: "s2" }),
+      makeBrew({ id: "b4", coffee_id: "c1", dose: 22, session_id: "s2" }),
+    ];
+    expect(gramsUsed("c1", brews)).toBe(44); // two physical brews, 22g each
+  });
+
+  it("gramsUsed counts solo brews (no session_id) normally", () => {
+    const brews = [
+      makeBrew({ id: "b1", coffee_id: "c1", dose: 15, session_id: null }),
+      makeBrew({ id: "b2", coffee_id: "c1", dose: 15, session_id: null }),
+    ];
+    expect(gramsUsed("c1", brews)).toBe(30);
+  });
+});
+
+describe("pendingBrews", () => {
   it("pendingBrews newest first", () => {
     const now = Date.now();
     const brews = [
@@ -312,13 +292,6 @@ describe("recipeDelta", () => {
     const rows = recipeDelta(prev, { dose: 15, water: 240, temp: 96, grind: 22 });
     expect(rows.every((r) => !r.changed)).toBe(true);
   });
-});
-
-describe("sinceText", () => {
-  it("just now for <30s", () => { expect(sinceText(Date.now() - 10000)).toBe("just now"); });
-  it("Xm ago", () => { expect(sinceText(Date.now() - 720000)).toBe("12m ago"); });
-  it("Xh Ym ago", () => { expect(sinceText(Date.now() - 3840000)).toBe("1h 4m ago"); });
-  it("X days ago", () => { expect(sinceText(Date.now() - 2 * 86400000)).toBe("2 days ago"); });
 });
 
 describe("global settings (setRestWindow / setServingGrams)", () => {
@@ -527,33 +500,6 @@ describe("roaster dedup helpers", () => {
     expect(roasterSuggestions("five", shelf)).toEqual(["Five Senses Coffee"]);
     expect(roasterSuggestions("Five Senses Coffee", shelf)).toEqual([]);
     expect(roasterSuggestions("zzz", shelf)).toEqual([]);
-  });
-});
-
-describe("bagAvgRating", () => {
-  const brews = [
-    makeBrew({ id: "a", coffee_id: "c9", stars: 4, started_at: "1000" }),
-    makeBrew({ id: "b", coffee_id: "c9", stars: 3, stars2: 5, started_at: "2000" }), // brewRating 4
-    makeBrew({ id: "c", coffee_id: "c9", stars: null, pending: true, rated_at: null, started_at: "3000" }),
-    makeBrew({ id: "d", coffee_id: "other", stars: 1, started_at: "4000" }),
-    makeBrew({ id: "s1", coffee_id: "c9", stars: 5, session_id: "s", started_at: "5000" }),
-    makeBrew({ id: "s2", coffee_id: "c9", stars: 2, session_id: "s", started_at: "5000" }),
-  ];
-
-  it("averages rated brews only, counting split halves separately", () => {
-    // (4 + 4 + 5 + 2) / 4 = 3.75
-    expect(bagAvgRating("c9", brews)).toBeCloseTo(3.75);
-  });
-
-  it("returns null with no rated brews", () => {
-    expect(bagAvgRating("none", brews)).toBeNull();
-  });
-
-  it("bagAvgRatings agrees with bagAvgRating for every coffee", () => {
-    const all = bagAvgRatings(brews);
-    expect(all.get("c9")).toBeCloseTo(3.75);
-    expect(all.get("other")).toBe(1);
-    expect(all.has("none")).toBe(false);
   });
 });
 

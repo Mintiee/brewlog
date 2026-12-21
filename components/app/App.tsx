@@ -61,17 +61,6 @@ function Shell() {
     return () => clearTimeout(t);
   }, []);
 
-  useEffect(() => {
-    if (!ready) return;
-    if (!restored) {
-      restored = true;
-      const o = loadOpen();
-      const stillThere = o?.kind !== "cup" || brews.some((b) => b.id === o.brewId && b.pending);
-      if (o && stillThere && !getNav().get().length) { getNav().open(o); return; }
-    }
-    saveOpen(entries.findLast((e) => !e.leaving && restorable(e.overlay))?.overlay ?? null);
-  }, [ready, entries, brews]);
-
   // A "rate that brew?" tap can name a cup that hasn't arrived yet: the data may be
   // hours old. Refresh, and open it when it lands.
   const [wanted, setWanted] = useState<string | null>(null);
@@ -85,6 +74,20 @@ function Shell() {
     if (rate) setWanted(rate); else getNav().open({ kind: "brew" });
   }, [refresh]);
   useNudges(onNudge);
+
+  // After useNudges: it cleans the launch address, which must happen before this adds a
+  // history entry on top of it.
+  useEffect(() => {
+    if (!ready) return;
+    if (!restored) {
+      restored = true;
+      const o = loadOpen();
+      const stillThere = o?.kind !== "cup" || brews.some((b) => b.id === o.brewId && b.pending);
+      if (o && stillThere && !getNav().get().length) { getNav().open(o); return; }
+    }
+    saveOpen(entries.findLast((e) => !e.leaving && restorable(e.overlay))?.overlay ?? null);
+  }, [ready, entries, brews]);
+
   const arrived = wanted ? brews.find((b) => b.id === wanted) : undefined;
   useEffect(() => {
     if (!arrived) return;

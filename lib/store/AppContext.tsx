@@ -9,7 +9,7 @@ import {
   fetchAiKeyStatus, fetchLearnedNotes, fetchLearnedVarietals, insertCoffees,
   fetchRecipes, upsertRecipe as dbUpsertRecipe, deleteRecipe as dbDeleteRecipe,
 } from "@/lib/db";
-import { setLearnedNotes, coffeeColor, coffeeTones, type CoffeeTones } from "@/lib/flavour";
+import { setLearnedNotes, coffeeTones, type CoffeeTones } from "@/lib/flavour";
 import { classifyUnknownNotes } from "@/lib/flavour/classify";
 import { setLearnedVarietals, type LearnedVarietal } from "@/lib/varietal";
 import { classifyUnknownVarietals } from "@/lib/varietal/classify";
@@ -45,7 +45,7 @@ export interface AppState {
   aiProvider?: string;
   ready: boolean;          // true once data has loaded (or seeded)
   /** Bumped whenever the learned-notes map changes at runtime (LLM classifies a
-   *  new note). Colour consumers depend on it via useCoffeeColor so tiles/chips
+   *  new note). Colour consumers depend on it via useCoffeeTones so tiles/chips
    *  repaint once learned families arrive — colours are computed at render time,
    *  never baked into the Coffee row (which would freeze a stale/SSR colour). */
   notesVersion: number;
@@ -242,7 +242,7 @@ export function AppProvider({ children, initialData }: { children: ReactNode; in
 
     // Send lexicon-missed tasting notes to the LLM (once each — classify.ts dedupes).
     // classifyUnknownNotes merges validated families into the module learned map;
-    // bumping notesVersion makes colour consumers (useCoffeeColor) repaint with the
+    // bumping notesVersion makes colour consumers (useCoffeeTones) repaint with the
     // learned families. Colours are computed at render time, not stored per coffee.
     const learnNotes = async (notes: string[]) => {
       if (!store.get().llmEnabled) return;
@@ -783,24 +783,6 @@ export function useApp(): AppState & AppActions {
   const { store, actions } = useCtx();
   const state = useSyncExternalStore(store.subscribe, store.get, store.get);
   return useMemo(() => ({ ...state, ...actions }), [state, actions]);
-}
-
-/**
- * Returns a `coffeeColor` mapper that repaints when learned notes arrive.
- *
- * Coffee colours are derived from tasting notes at render time — never stored on
- * the Coffee row — so SSR can't bake a stale colour and there's no cross-request
- * module-global hazard. coffeeColor is pure over notes + the module learned map; the
- * notesVersion subscription is purely the repaint trigger.
- *
- * Subscribing to notesVersion alone matters a lot: this hook is called by every shelf
- * row, journal card, CoffeePin and BrewDetail. It used to call useApp(), which meant
- * all of them re-rendered on any state change at all — including a queued-write
- * counter ticking.
- */
-export function useCoffeeColor(): (notes: string[]) => string {
-  useAppSelector((s) => s.notesVersion);
-  return coffeeColor;
 }
 
 /** Both tones of a coffee's tile (see coffeeTones), with the same repaint trigger. */

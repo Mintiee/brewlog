@@ -34,7 +34,7 @@ export interface Coffee {
   archived: boolean;
   notes: string[];
   // No `color` field — a coffee's colour is derived from its notes at render time
-  // via useCoffeeColor(); storing it froze stale/SSR colours (see C2).
+  // via useCoffeeTones(); storing it froze stale/SSR colours (see C2).
   cc: string | null;   // ISO-2 country code for silhouette
 }
 

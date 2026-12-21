@@ -52,7 +52,7 @@ This is deliberate and easy to "simplify" by mistake:
 Only the person holding the phone can log a cup, so the log nudge follows
 whoever actually brews. But a cup is often brewed *for* the other member — the
 log flow's `partner` and `split` audiences set `rate_for` on the row (see
-`logCoffee` in `BrewFlow.tsx`) — and that cup is theirs to rate, so the rate
+`cupToLog` in `lib/brew/recipe.ts`) — and that cup is theirs to rate, so the rate
 nudge follows the handoff.
 
 There are **two** ways `rate_for` gets set, and they need different handling:
@@ -186,8 +186,8 @@ advisory lock and no run table.
 
 **Delivery is at-most-once, on purpose.** A run that dies after claiming drops the
 nudge rather than sending it twice. For a passive-notification product a
-duplicate is a worse failure than a silence, and the in-app pending badge
-(`AppShell.tsx`) is already the reliable backstop. Please don't "fix" this into
+duplicate is a worse failure than a silence, and the in-app cup bar
+(`components/app/CupBar.tsx`) is already the reliable backstop. Please don't "fix" this into
 send-then-stamp.
 
 The claim is released only for transient push failures (429/5xx), so the next
@@ -229,8 +229,8 @@ is derived in `mappers.ts`, not a column — it cannot appear in SQL.
 ## Deep links
 
 The app has no router: tabs and sheets are local state. So a notification carries
-a route (`/?rate=<brewId>` or `/?log=1`), and `AppShell.openNudge` acts on it
-once.
+a route (`/?rate=<brewId>` or `/?log=1`), and `onNudge` in
+`components/app/App.tsx` acts on it once.
 
 On a tap, `notificationclick` in `sw.js` first writes an intent
 `{ id, url, at }` to a **mailbox**: the Cache Storage entry `brewlog-intent` /
@@ -239,9 +239,9 @@ same intent, or calls `openWindow(url)` when no window is open. It prefers
 focusing because reopening would throw away in-progress state (a half-filled brew
 draft, the current tab).
 
-Three arrival paths feed `openNudge`:
+Three arrival paths feed `onNudge` through `components/app/useNudges.ts`:
 
-- **Mailbox.** `AppShell` pulls it on launch and on every
+- **Mailbox.** The app pulls it on launch and on every
   `visibilitychange`/`pageshow`/`focus`, then again at 600 ms and 2 s, in case the
   worker's write lands after the page resumes. **This is the path that works on
   iOS.** A suspended home-screen app brought forward by a tap comes back exactly
@@ -258,14 +258,17 @@ by more than one path acts once. Entries older than 10 minutes are discarded, an
 a read always clears the mailbox. The mailbox cache is excluded from the worker's
 `activate` pruning.
 
-`openNudge` also forces a data refresh, skipping the foreground throttle. The app
+`onNudge` also forces a data refresh, skipping the foreground throttle. The app
 may have been backgrounded for hours, or booted from the worker's cached shell, so
 a brew logged elsewhere might not be in memory yet.
 
-`?rate=` sets `rateStart` on `BrewFlow`. `BrewFlow` waits for the brew to resolve
-in `brews`, calls the pre-existing `openRate(brew)`, then hands the request back
-(`onRateStarted`) so `AppShell` clears it. Without that, every later `brews` change
-or tab-switch remount would reopen the sheet. No new rating UI was built.
+`?rate=` closes whatever is open and remembers the cup it wants. When that cup turns
+up in `brews`, its sheet opens and the request is cleared. Without that, every later
+`brews` change would reopen it.
+
+The launch query is stripped with `replaceState(null, …)`, before a half-finished sheet
+is restored. Next ignores a change that carries its own history state, and restoring
+first would leave the query one step back.
 
 **Stale shell.** On a slow launch, `sw.js` serves its cached copy of the page, and
 that copy's embedded data can be days old. `app/page.tsx` stamps
@@ -273,8 +276,8 @@ that copy's embedded data can be days old. `app/page.tsx` stamps
 than 30 s old. The worker caches navigations by path with the query stripped, so
 deep links don't pile up one cache entry each.
 
-Verify all of this with `node scripts/verify/verify-nudge-tap.mjs`. It needs
-`npm run dev`, and it's read-only: it opens the rating sheet, never saves. On a
+Verify the mailbox and cold-open paths with `node scripts/verify/flows.mjs nudge`. It
+runs on sample data only. The service worker's own message path isn't covered there. On a
 real iPhone, tap a nudge while the app is suspended in the app switcher (not
 killed). The rating sheet should open directly.
 

@@ -269,3 +269,16 @@ connection and image downscaling), `npm run build`, plus a production-server smo
 path for a signed-in user can't be exercised without a real session, so the seeded boot
 path, offline behaviour, and React Profiler numbers are reasoned about rather than
 measured. Worth a manual pass before deploying.
+
+## After the redesign (2026-12-22)
+
+Script downloaded on first load, production builds of both versions with the same
+sample data, Chromium at 390x844:
+
+| | Before | After |
+|---|---|---|
+| JS (compressed) | 267.7 KB | **232.9 KB** |
+| JS warmed on idle | 0 KB | 21.5 KB |
+| CSS | 3.5 KB | 10.6 KB |
+
+The file names in the sections above are from the old UI, which was removed then.

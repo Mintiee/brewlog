@@ -34,7 +34,7 @@ export function rowToCoffee(r: Tables<"coffees">): Coffee {
     archived: r.archived,
     notes: r.notes ?? [],
     // No `color` — coffee colours are derived from notes at render time
-    // (see useCoffeeColor). Baking it here froze SSR/stale colours.
+    // (see useCoffeeTones). Baking it here froze SSR/stale colours.
     cc: r.cc,
   };
 }
