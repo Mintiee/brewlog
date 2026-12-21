@@ -4,35 +4,11 @@ import type { CSSProperties } from "react";
 
 // ---- Colour-space helpers (no external deps) ----
 
-function srgbToLinear(c: number): number {
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-}
-
 function linearToSrgb(c: number): number {
   return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
 }
 
-function hexToLinear(hex: string): [number, number, number] {
-  const h = hex.replace("#", "");
-  return [
-    srgbToLinear(parseInt(h.slice(0, 2), 16) / 255),
-    srgbToLinear(parseInt(h.slice(2, 4), 16) / 255),
-    srgbToLinear(parseInt(h.slice(4, 6), 16) / 255),
-  ];
-}
-
 // Björn Ottosson's OKLab — linear sRGB ↔ perceptual Lab
-function linearToOklab(r: number, g: number, b: number): [number, number, number] {
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  return [
-    0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
-  ];
-}
-
 function oklabToLinear(L: number, a: number, b: number): [number, number, number] {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
@@ -81,24 +57,38 @@ const NOTE_ICONS: Array<[RegExp, FlavourFamily]> = [
   [/silky|velvety|smooth|\bround\b|\blush\b|full ?bod|\brich\b/, "sugar"],                                              // sweet / syrupy body
 ];
 
-// App-harmonised palette — vivid yet readable on near-black --surface #1a1816.
-// The warm-brown cluster (choco/roast/nut/sugar/spice) is deliberately spread
-// across luminance + hue so similar coffees don't converge to the same brown.
-export const NOTE_COLORS: Record<FlavourFamily, string> = {
-  flower:     "#e885b6", // vivid dusty pink
-  citrus:     "#ecc233", // bright lemon
-  yellowfruit:"#ef8f33", // bright peach-orange
-  redfruit:   "#e25742", // bright red
-  berry:      "#a96fd6", // vivid purple
-  choco:      "#9c5a32", // rich medium brown
-  roast:      "#6c5348", // dark cool charcoal-brown
-  nut:        "#dcae6a", // light gold-tan
-  sugar:      "#f4a83a", // bright amber
-  spice:      "#d2662b", // bright terracotta
-  wine:       "#d2557d", // vivid wine-magenta
-  leaf:       "#8fc24c", // vivid sage green
-  drop:       "#9c9385", // neutral grey
+/**
+ * The flavour palette, authored in OKLCH [lightness, chroma, hue].
+ *
+ * Tuned as one set for small tiles on near-black: chroma stays low enough that no
+ * family shouts, and neighbours in hue are separated by lightness (choco and roast
+ * sit well below nut and sugar). flavour.test.ts holds the minimum distance between
+ * any two families, so a retune can't quietly make two of them look alike.
+ */
+export const FAMILY_TONES: Record<FlavourFamily, readonly [number, number, number]> = {
+  flower:      [0.76, 0.075, 350],
+  citrus:      [0.82, 0.105, 98],
+  yellowfruit: [0.75, 0.105, 62],
+  redfruit:    [0.62, 0.125, 25],
+  berry:       [0.57, 0.095, 305],
+  choco:       [0.47, 0.055, 48],
+  roast:       [0.42, 0.018, 60],
+  nut:         [0.76, 0.05, 80],
+  sugar:       [0.68, 0.1, 76],
+  spice:       [0.6, 0.11, 46],
+  wine:        [0.5, 0.105, 5],
+  leaf:        [0.66, 0.075, 130],
+  drop:        [0.6, 0.015, 75],
 };
+
+const oklchToHex = (l: number, c: number, h: number): string => {
+  const rad = (h * Math.PI) / 180;
+  return linearToHex(...oklabToGamutLinear(l, c * Math.cos(rad), c * Math.sin(rad)));
+};
+
+export const NOTE_COLORS = Object.fromEntries(
+  Object.entries(FAMILY_TONES).map(([fam, [l, c, h]]) => [fam, oklchToHex(l, c, h)]),
+) as Record<FlavourFamily, string>;
 
 export const FAMILY_LABEL: Record<FlavourFamily, string> = {
   flower:     "Floral",
@@ -213,67 +203,39 @@ function oklabToGamutLinear(L: number, a: number, b: number): [number, number, n
   return oklabToLinear(Lc, a * lo, b * lo);
 }
 
-// ---- Multi-note blend ----
-// Derives a single colour for a coffee from its tasting notes. Notes are listed
-// identity-first, so the headline (first) note leads the hue and lightness while
-// later notes only tint it — position weights decay geometrically by DECAY. This
-// keeps coffees distinct (a berry-led coffee reads purple even amongst a citrusy
-// shelf) instead of averaging to mud. Chroma is the weighted mean and the result
-// is gamut-mapped to stay vivid. Order is meaningful (headline first).
+// ---- Coffee tones ----
 
-const DEFAULT_COLOR = "#cf9a5a";
-const DECAY = 0.45;           // weight of each successive note vs the previous (headline leads)
-const HUE_CANCEL_EPS = 0.002; // OKLCH chroma units — threshold for near-zero vector sum
+export interface CoffeeTones {
+  /** Tile ground: the first note's family. */
+  base: string;
+  /** Origin shape on that ground: the next different family. */
+  mark: string;
+}
 
+/** Grounds at or above this lightness take a dark mark; below it, a light one. */
+const LIGHT_GROUND = 0.55;
+
+/**
+ * A coffee's two colours, from its tasting notes in the order the roaster lists them.
+ *
+ * Hues are never averaged. The previous version blended every note into one colour,
+ * so jasmine (pink) with bergamot (yellow) came out salmon, which is neither, and
+ * reads as red fruit. Here each colour on the tile is a note that is on the bag.
+ * Notes with no family are skipped, so a generic headline like "Fruity" falls
+ * through to the first real flavour.
+ */
+export function coffeeTones(notes: string[]): CoffeeTones {
+  const families = [...new Set(notes.map(noteIcon))].filter((f) => f !== "drop");
+  const ground = families[0] ?? "drop";
+  const [gl] = FAMILY_TONES[ground];
+  const [, mc, mh] = FAMILY_TONES[families[1] ?? ground];
+  if (gl < LIGHT_GROUND) return { base: NOTE_COLORS[ground], mark: oklchToHex(0.8, Math.min(mc, 0.09), mh) };
+  // Darkened yellows turn olive, which reads as "green note". Pull them to brown.
+  const hue = mh > 70 && mh < 115 ? 62 : mh;
+  return { base: NOTE_COLORS[ground], mark: oklchToHex(0.33, Math.min(mc, 0.07), hue) };
+}
+
+/** Just the ground colour, for marks too small to carry two (day squares, dots). */
 export function coffeeColor(notes: string[]): string {
-  // Map to families, strip unknowns/grey (so a generic headline like "Fruity"
-  // falls through to the first real flavour note).
-  const families = notes.map(noteIcon).filter((f) => f !== "drop");
-  if (families.length === 0) return DEFAULT_COLOR;
-
-  // Position-decay weights: the first note leads, repeats of a family accumulate.
-  // Sort by family key for a deterministic dominant-family tiebreak.
-  const fw: Partial<Record<FlavourFamily, number>> = {};
-  families.forEach((f, i) => { fw[f] = (fw[f] ?? 0) + DECAY ** i; });
-  const entries = (Object.entries(fw) as [FlavourFamily, number][])
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([fam, w]) => ({ fam, w }));
-  const wsum = entries.reduce((acc, e) => acc + e.w, 0);
-
-  let Lout = 0, Cout = 0, aVec = 0, bVec = 0;
-  let domFam: FlavourFamily = entries[0].fam;
-  let domWeight = 0;
-
-  for (const { fam, w: rawW } of entries) {
-    const w = rawW / wsum;
-    if (w > domWeight) { domWeight = w; domFam = fam; }
-
-    const [lr, lg, lb] = hexToLinear(NOTE_COLORS[fam]);
-    const [L, a, b] = linearToOklab(lr, lg, lb);
-    const C = Math.sqrt(a * a + b * b);
-    const h = Math.atan2(b, a);
-
-    Lout += w * L;
-    Cout += w * C;               // mean chroma — never collapses
-    aVec += w * C * Math.cos(h); // weighted vector for hue direction
-    bVec += w * C * Math.sin(h);
-  }
-
-  // Determine output hue
-  let aOut: number, bOut: number;
-  if (Math.sqrt(aVec * aVec + bVec * bVec) < HUE_CANCEL_EPS) {
-    // Hues cancel (e.g. berry + citrus at equal weight) — fall back to dominant family's hue
-    const [lr, lg, lb] = hexToLinear(NOTE_COLORS[domFam]);
-    const [, da, db] = linearToOklab(lr, lg, lb);
-    const dh = Math.atan2(db, da);
-    aOut = Cout * Math.cos(dh);
-    bOut = Cout * Math.sin(dh);
-  } else {
-    const hOut = Math.atan2(bVec, aVec);
-    aOut = Cout * Math.cos(hOut);
-    bOut = Cout * Math.sin(hOut);
-  }
-
-  const [r, g, b] = oklabToGamutLinear(Lout, aOut, bOut);
-  return linearToHex(r, g, b);
+  return coffeeTones(notes).base;
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { noteIcon, coffeeColor, NOTE_COLORS, processCategory, setLearnedNotes, isNoteKnown, unknownNotes } from "./index";
+import { noteIcon, coffeeColor, coffeeTones, FAMILY_TONES, NOTE_COLORS, processCategory, setLearnedNotes, isNoteKnown, unknownNotes } from "./index";
 
 // ---- Lexicon spot-checks ----
 
@@ -118,66 +118,58 @@ describe("processCategory", () => {
   it("empty → other", () => expect(processCategory("")).toBe("other"));
 });
 
-// ---- coffeeColor ----
+// ---- coffee tones ----
 
-describe("coffeeColor", () => {
-  it("single known note → exact family colour", () => {
-    expect(coffeeColor(["blueberry"])).toBe(NOTE_COLORS.berry);
-    expect(coffeeColor(["lemon"])).toBe(NOTE_COLORS.citrus);
+describe("coffeeTones", () => {
+  it("takes the ground from the first note, unblended", () => {
+    expect(coffeeTones(["blueberry", "lemon"]).base).toBe(NOTE_COLORS.berry);
+    expect(coffeeTones(["lemon", "blueberry"]).base).toBe(NOTE_COLORS.citrus);
   });
 
-  it("all unknown notes → default colour #cf9a5a", () => {
-    expect(coffeeColor(["xyzzy", "foobar"])).toBe("#cf9a5a");
+  it("takes the mark from the next different family, skipping repeats", () => {
+    expect(coffeeTones(["jasmine", "rose", "strawberry"])).toEqual(coffeeTones(["jasmine", "strawberry"]));
+    expect(coffeeTones(["jasmine", "strawberry"]).mark).not.toBe(coffeeTones(["jasmine", "mint"]).mark);
   });
 
-  it("empty notes → default colour #cf9a5a", () => {
-    expect(coffeeColor([])).toBe("#cf9a5a");
+  it("skips notes with no family, so a generic headline falls through", () => {
+    expect(coffeeTones(["fruity", "blueberry"])).toEqual(coffeeTones(["blueberry"]));
   });
 
-  it("mix of known and unknown → ignores unknowns, blends knowns", () => {
-    const withUnknown = coffeeColor(["cherry", "xyzzy"]);
-    const withoutUnknown = coffeeColor(["cherry"]);
-    expect(withUnknown).toBe(withoutUnknown);
+  it("is a neutral tile when nothing is recognised", () => {
+    expect(coffeeTones([]).base).toBe(NOTE_COLORS.drop);
+    expect(coffeeTones(["xyzzy"])).toEqual(coffeeTones([]));
   });
 
-  it("headline (first) note leads — order is meaningful", () => {
-    // berry-led should read distinctly more purple/blue than citrus-led
-    const berryLed = coffeeColor(["blueberry", "lemon"]);
-    const citrusLed = coffeeColor(["lemon", "blueberry"]);
-    expect(berryLed).not.toBe(citrusLed);
-    const blue = (h: string) => parseInt(h.slice(5, 7), 16);
-    // the berry-headlined blend carries more blue than the citrus-headlined one
-    expect(blue(berryLed)).toBeGreaterThan(blue(citrusLed));
+  it("coffeeColor is the ground", () => {
+    expect(coffeeColor(["cherry", "chocolate"])).toBe(NOTE_COLORS.redfruit);
   });
 
-  it("a generic headline (e.g. 'fruity') falls through to the first real note", () => {
-    expect(coffeeColor(["fruity", "blueberry"])).toBe(coffeeColor(["blueberry"]));
+  it("keeps the mark readable on every ground and pairing", () => {
+    const lum = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const sample: Record<string, string> = {
+      flower: "jasmine", citrus: "lemon", yellowfruit: "peach", redfruit: "cherry", berry: "blueberry",
+      choco: "chocolate", roast: "toast", nut: "almond", sugar: "caramel", spice: "clove", wine: "wine", leaf: "mint",
+    };
+    for (const a of Object.values(sample)) for (const b of Object.values(sample)) {
+      const { base, mark } = coffeeTones([a, b]);
+      const [hi, lo] = [lum(base), lum(mark)].sort((x, y) => y - x);
+      expect((hi + 0.05) / (lo + 0.05), `${a}/${b}`).toBeGreaterThan(2);
+    }
   });
 
-  it("hue-diverse blend stays saturated (anti-mud test)", () => {
-    // blueberry (purple) + lemon (yellow) — opposing hues on the wheel
-    // Should NOT collapse to grey/brown. Check that result differs from grey.
-    const result = coffeeColor(["blueberry", "lemon"]);
-    // Parse result and grey to compare chroma (distance from grey axis)
-    const hex = (h: string) => [
-      parseInt(h.slice(1, 3), 16),
-      parseInt(h.slice(3, 5), 16),
-      parseInt(h.slice(5, 7), 16),
-    ];
-    const [r, g, b] = hex(result);
-    const mid = (r + g + b) / 3;
-    const chroma = Math.sqrt([(r - mid) ** 2, (g - mid) ** 2, (b - mid) ** 2].reduce((a, x) => a + x, 0));
-    // A saturated colour has chroma > ~15 in 0-255 space
-    expect(chroma).toBeGreaterThan(15);
-  });
-
-  it("dominant family pulls the result toward its hue", () => {
-    // 3× redfruit + 1× choco — should be more red than brown
-    const redDom = coffeeColor(["cherry", "cherry", "cherry", "chocolate"]);
-    const brownDom = coffeeColor(["chocolate", "chocolate", "chocolate", "cherry"]);
-    // red = high R; brown = lower R, more neutral. Dominant-red result should have higher R.
-    const rRed = parseInt(redDom.slice(1, 3), 16);
-    const rBrown = parseInt(brownDom.slice(1, 3), 16);
-    expect(rRed).toBeGreaterThan(rBrown);
+  it("keeps every pair of families apart", () => {
+    const lab = ([l, c, h]: readonly [number, number, number]) => {
+      const r = (h * Math.PI) / 180;
+      return [l, c * Math.cos(r), c * Math.sin(r)];
+    };
+    const fams = Object.entries(FAMILY_TONES).filter(([f]) => f !== "drop");
+    fams.forEach(([fa, a], i) => fams.slice(i + 1).forEach(([fb, b]) => {
+      const [x, y] = [lab(a), lab(b)];
+      expect(Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]), `${fa}/${fb}`).toBeGreaterThan(0.045);
+    }));
   });
 });
