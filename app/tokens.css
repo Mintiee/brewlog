@@ -1,0 +1,44 @@
+/* The whole visual vocabulary. Component CSS uses these and nothing else:
+   no raw colours, font sizes or radii (eslint and `npm run check:css` enforce it). */
+:root {
+  /* Near-black and cream. Colour comes from the coffees (coffeeTones). */
+  --bg: #111010;
+  --up: #1c1a19;
+  --up2: #2a2826;
+  --ink: #f4eee4;
+  --dim: #aaa298;
+  --line: #34302b;
+  --rail: #5a534b;
+  --on-ink: #17100c;
+  /* The one coloured control: Brew. */
+  --go: #c9785a;
+  --bad: #e08a78;
+  --scrim: rgb(0 0 0 / 0.66);
+
+  /* Six sizes */
+  --t1: 13px;
+  --t2: 15px;
+  --t3: 17px;
+  --t4: 21px;
+  --t5: 30px;
+  --t6: 54px;
+
+  /* Three radii (plus fully round) */
+  --r1: 6px;
+  --r2: 14px;
+  --r3: 24px;
+  --round: 999px;
+
+  /* Spacing */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+
+  --top: env(safe-area-inset-top, 0px);
+  --bot: env(safe-area-inset-bottom, 0px);
+  --ease: cubic-bezier(0.2, 0.85, 0.25, 1);
+  --move: 0.38s;
+}

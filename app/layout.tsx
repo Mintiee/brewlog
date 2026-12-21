@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import "./tokens.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 
 // Keep the explicit `weight` arrays. Both families are variable fonts, so dropping the
@@ -46,7 +47,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#0c0b0a",
+  themeColor: "#111010",
 };
 
 /** Origin of the Supabase project, for the preconnect hint below. */

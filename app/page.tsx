@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { AppShell } from "@/components/AppShell";
+import { App } from "@/components/app/App";
 import type { AppData } from "@/lib/store/AppContext";
 import {
   fetchCoffees, fetchBrews, fetchConfig, fetchProfile,
@@ -16,7 +16,15 @@ export default async function Home() {
   // Check if Supabase is configured — if no env vars, run in demo mode (seed data, no auth)
   const supabaseConfigured = !!(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
-  if (!supabaseConfigured) return <AppShell />;
+  if (!supabaseConfigured) {
+    // No profile, so the client stays unauthed and writes are local only.
+    const { SEED_COFFEES, SEED_BREWS, SEED_CONFIG } = await import("@/lib/domain/seed");
+    return <App initialData={{
+      profile: null, coffees: SEED_COFFEES, brews: SEED_BREWS, recipes: [], config: SEED_CONFIG,
+      aiStatus: null, notes: {}, varietals: {},
+      members: [{ id: "me", household_id: "seed", name: "You" }, { id: "kris", household_id: "seed", name: "Kris" }],
+    }} />;
+  }
 
   const supabase = await createClient();
 
@@ -87,5 +95,5 @@ export default async function Home() {
     // Lets the client spot the service worker's cached copy of this page (AppData.fetchedAt).
     fetchedAt,
   };
-  return <AppShell initialData={initialData} />;
+  return <App initialData={initialData} />;
 }

@@ -9,7 +9,7 @@ import {
   fetchAiKeyStatus, fetchLearnedNotes, fetchLearnedVarietals, insertCoffees,
   fetchRecipes, upsertRecipe as dbUpsertRecipe, deleteRecipe as dbDeleteRecipe,
 } from "@/lib/db";
-import { setLearnedNotes, coffeeColor } from "@/lib/flavour";
+import { setLearnedNotes, coffeeColor, coffeeTones, type CoffeeTones } from "@/lib/flavour";
 import { classifyUnknownNotes } from "@/lib/flavour/classify";
 import { setLearnedVarietals, type LearnedVarietal } from "@/lib/varietal";
 import { classifyUnknownVarietals } from "@/lib/varietal/classify";
@@ -131,6 +131,8 @@ export interface AppData {
   aiStatus: { set: boolean; provider?: string } | null;
   notes: Record<string, string>;
   varietals: Record<string, LearnedVarietal>;
+  /** Household profiles. Only demo mode supplies them; a real session fetches its own. */
+  members?: Profile[];
   /** When the server built this payload (ms epoch). The service worker can serve
    *  an old cached copy of the page on a slow launch, and this is how the client
    *  tells it's looking at one. */
@@ -149,7 +151,7 @@ function initialState(initialData?: AppData): AppState {
     recipes: initialData?.recipes ?? [],
     config: initialData?.config ?? SEED_CONFIG,
     profile: initialData?.profile ?? SEED_PROFILE,
-    members: initialData?.profile ? [initialData.profile] : [],
+    members: initialData?.members ?? (initialData?.profile ? [initialData.profile] : []),
     llmEnabled: !!initialData?.aiStatus?.set,
     aiProvider: initialData?.aiStatus?.provider,
     ready: !!initialData,
@@ -797,4 +799,10 @@ export function useApp(): AppState & AppActions {
 export function useCoffeeColor(): (notes: string[]) => string {
   useAppSelector((s) => s.notesVersion);
   return coffeeColor;
+}
+
+/** Both tones of a coffee's tile (see coffeeTones), with the same repaint trigger. */
+export function useCoffeeTones(): (notes: string[]) => CoffeeTones {
+  useAppSelector((s) => s.notesVersion);
+  return coffeeTones;
 }

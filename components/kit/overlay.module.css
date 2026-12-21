@@ -1,0 +1,22 @@
+.scrim { position: absolute; inset: 0; background: var(--scrim); animation: fade 0.3s; }
+.leaving .scrim { animation: fade 0.3s reverse forwards; }
+.layer { position: absolute; inset: 0; z-index: 10; }
+
+.sheet { position: absolute; inset: auto 0 0; max-height: calc(100% - var(--top) - 12px); display: flex; flex-direction: column; background: var(--up); border-radius: var(--r3) var(--r3) 0 0; overflow: clip; padding-bottom: var(--kb, 0px); transform: translateY(var(--drag, 0px)); transition: transform var(--move) var(--ease); animation: up var(--move) var(--ease); }
+.dragging { transition: none; }
+.leaving .sheet { animation: down 0.36s var(--ease) forwards; }
+.grip { flex: none; height: 28px; display: grid; place-items: center; touch-action: none; cursor: grab; }
+.grip::after { content: ""; width: 40px; height: 5px; border-radius: var(--round); background: var(--rail); }
+.head { flex: none; touch-action: pan-x; }
+.body { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 var(--s4); }
+.foot { flex: none; padding: var(--s3) var(--s4) calc(var(--bot) + var(--s3)); }
+
+.page { position: absolute; inset: 0; background: var(--bg); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: calc(var(--top) + var(--s3)) var(--s4) calc(var(--bot) + var(--s6)); animation: in var(--move) var(--ease); }
+.leaving .page { animation: out 0.36s var(--ease) forwards; }
+.bar { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px var(--s2); }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes down { from { transform: translateY(var(--drag, 0px)); } to { transform: translateY(102%); } }
+@keyframes in { from { transform: translateX(100%); } }
+@keyframes out { to { transform: translateX(102%); } }
