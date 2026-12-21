@@ -496,8 +496,10 @@ export function brewEditPatch(opts: {
 }): Array<{ id: string; patch: Partial<Brew> }> {
   const { target, siblings, form, meName, nowMs = Date.now(), coffee, brews } = opts;
 
-  const newStartMs = parseLocalDate(form.date).getTime();
   const oldStartMs = parseTs(target.started_at);
+  // The form only knows the day. Keep the time of day when the day hasn't changed,
+  // otherwise fixing a grind setting would move the cup to midnight.
+  const newStartMs = form.date === localISODate(oldStartMs) ? oldStartMs : parseLocalDate(form.date).getTime();
   const dateDelta = newStartMs - oldStartMs;
 
   // Fields describing the one physical brew. If only the opened row's date
