@@ -14,12 +14,12 @@
 .daySquare:not([data-cups]) { box-shadow: inset 0 0 0 1px var(--line); }
 .daySquare i { background: var(--c); }
 .daySquare i:first-child { border-radius: var(--r1) 0 0 var(--r1); }
-.daySquare i:last-child { border-radius: 0 var(--r1) var(--r1) 0; }
-.daySquare i:only-child { border-radius: var(--r1); }
-.daySquare[data-cups="many"] { overflow: hidden; }
+.daySquare i:last-of-type { border-radius: 0 var(--r1) var(--r1) 0; }
+.daySquare i:only-of-type { border-radius: var(--r1); }
+.daySquare[data-cups="many"] { border-radius: var(--r1); clip-path: inset(0 round var(--r1)); }
 .daySquare[data-cups="many"] i { border-radius: 0; }
 /* a bigger target than the square itself */
-button.daySquare:not([data-cups="many"])::after { content: ""; position: absolute; inset: -4px -2px; }
+.daySquare button { position: absolute; inset: -4px -2px; }
 
 /* buttons */
 .btn { min-height: 50px; padding: 0 var(--s4); border-radius: var(--r2); font-size: var(--t3); font-weight: 600; text-align: center; display: flex; align-items: center; justify-content: center; gap: var(--s2); width: 100%; }

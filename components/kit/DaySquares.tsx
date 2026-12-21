@@ -24,15 +24,18 @@ export function DaySquares({ days }: { days: DaySquare[] }) {
     <span className={css.days}>
       {rows.map((row) => (
         <span key={row[0].at} className={css.fortnight}>
-          {row.map((d, i) => {
-            const props = {
-              className: css.daySquare,
-              "data-week": i > 0 && isMonday(d.at) ? "" : undefined,
-              "data-cups": d.coffees.length > 3 ? "many" : d.coffees.length || undefined,
-              children: d.coffees.map((c, j) => <i key={j} style={{ "--c": tones(c.notes).base } as React.CSSProperties} />),
-            };
-            return d.onClick ? <button key={d.at} type="button" aria-label={d.label} onClick={d.onClick} {...props} /> : <span key={d.at} {...props} />;
-          })}
+          {row.map((d, i) => (
+            <span
+              key={d.at} className={css.daySquare}
+              data-week={i > 0 && isMonday(d.at) ? "" : undefined}
+              data-cups={d.coffees.length > 3 ? "many" : d.coffees.length || undefined}
+            >
+              {d.coffees.map((c, j) => <i key={j} style={{ "--c": tones(c.notes).base } as React.CSSProperties} />)}
+              {/* Laid over the square, never the square itself: iPhones left the colours out
+                  when the button was the grid. */}
+              {d.onClick && <button type="button" aria-label={d.label} onClick={d.onClick} />}
+            </span>
+          ))}
         </span>
       ))}
     </span>
