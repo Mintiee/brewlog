@@ -1,0 +1,37 @@
+.title { font-size: var(--t5); font-weight: 700; letter-spacing: -0.03em; margin: 0 var(--s1); }
+
+/* a setting and its editor */
+.item { border-bottom: 1px solid var(--line); }
+.summary { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 56px; padding: var(--s2) var(--s1); }
+.summary b { flex: 1; min-width: 0; font-size: var(--t3); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.summary > span { max-width: 55%; font-size: var(--t2); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.summary > span.own { color: var(--ink); }
+.summary > svg { flex: none; color: var(--dim); }
+.editor { padding: var(--s1) var(--s1) var(--s4); }
+.sub { border-top: 1px solid var(--line); }
+.sub .summary { padding-inline: 0; min-height: 48px; }
+.sub .summary b { font-weight: 500; }
+.sub .editor { padding: 0; }
+
+.line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 52px; font-size: var(--t2); }
+.pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--s2); }
+.stack { display: flex; flex-direction: column; gap: var(--s2); }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); padding-top: var(--s2); }
+.group { padding-bottom: var(--s2); margin-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+.group h3 { font-size: var(--t2); font-weight: 600; }
+.hint { font-size: var(--t2); color: var(--dim); padding: var(--s2) 0; }
+.error { font-size: var(--t2); color: var(--bad); padding-top: var(--s2); }
+.measure { font-family: var(--font-mono); font-size: var(--t1); }
+.links { display: flex; flex-wrap: wrap; column-gap: var(--s5); }
+.editor button.link { min-height: 44px; font-size: var(--t2); font-weight: 600; color: var(--dim); }
+
+.editor button.choice { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: var(--s3); color: var(--dim); font-size: var(--t3); }
+.editor button.choice[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.choice small { font-size: var(--t1); color: var(--dim); font-weight: 500; }
+.add { display: flex; align-items: center; gap: var(--s2); padding-top: var(--s2); }
+
+.notice { position: absolute; z-index: 2; left: var(--s4); right: var(--s4); bottom: calc(var(--bot) + var(--s3)); display: flex; align-items: center; gap: var(--s3); min-height: 64px; padding-left: var(--s4); border-radius: var(--r3); background: var(--up2); }
+.notice > span { flex: 1; min-width: 0; }
+.notice b { display: block; font-size: var(--t3); font-weight: 600; }
+.notice small { display: block; font-size: var(--t2); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice > button { width: auto; flex: none; color: var(--ink); }
