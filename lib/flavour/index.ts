@@ -80,6 +80,41 @@ export const FAMILY_TONES: Record<FlavourFamily, readonly [number, number, numbe
   drop:        [0.6, 0.015, 75],
 };
 
+type Tone = readonly [number, number, number];
+
+/**
+ * Notes whose own colour is well known and far from their family's: a blood orange is
+ * not lemon yellow. Looked up within the family, so "orange blossom" stays a flower.
+ */
+const NOTE_TONES: Partial<Record<FlavourFamily, Array<[RegExp, Tone]>>> = {
+  citrus: [
+    [/blood ?orange|(pink|ruby|red) ?grapefruit/, [0.62, 0.14, 35]],
+    [/orange|mandarin|tangerine|clementine|kumquat/, [0.73, 0.125, 58]],
+    [/\blime/, [0.77, 0.11, 125]],
+  ],
+  yellowfruit: [
+    [/red ?apple/, [0.62, 0.125, 25]],
+    [/\bapple|\bpear|guava|melon/, [0.79, 0.095, 118]],
+    [/pineapple|banana/, [0.82, 0.105, 92]],
+  ],
+  redfruit: [[/\bplum/, [0.5, 0.1, 350]]],
+  flower: [
+    [/lavender|violet|lilac/, [0.68, 0.085, 305]],
+    [/hibiscus/, [0.6, 0.125, 12]],
+  ],
+  choco: [[/white ?choc/, [0.86, 0.045, 85]]],
+  leaf: [
+    [/tomato/, [0.62, 0.125, 25]],
+    [/black ?tea|tobacco|cedar|leather|earth|wood/, [0.52, 0.065, 55]],
+  ],
+};
+
+function noteTone(note: string): Tone {
+  const family = noteIcon(note);
+  const n = note.toLowerCase();
+  return NOTE_TONES[family]?.find(([re]) => re.test(n))?.[1] ?? FAMILY_TONES[family];
+}
+
 const oklchToHex = (l: number, c: number, h: number): string => {
   const rad = (h * Math.PI) / 180;
   return linearToHex(...oklabToGamutLinear(l, c * Math.cos(rad), c * Math.sin(rad)));
@@ -180,9 +215,9 @@ function oklabToGamutLinear(L: number, a: number, b: number): [number, number, n
 // ---- Coffee tones ----
 
 export interface CoffeeTones {
-  /** Tile ground: the first note's family. */
+  /** Tile ground: the first note. */
   base: string;
-  /** Origin shape on that ground: the next different family. */
+  /** Origin shape on that ground: the next note from a different family. */
   mark: string;
 }
 
@@ -199,13 +234,14 @@ const LIGHT_GROUND = 0.55;
  * through to the first real flavour.
  */
 export function coffeeTones(notes: string[]): CoffeeTones {
-  const families = [...new Set(notes.map(noteIcon))].filter((f) => f !== "drop");
-  const ground = families[0] ?? "drop";
-  const [gl] = FAMILY_TONES[ground];
-  const [, mc, mh] = FAMILY_TONES[families[1] ?? ground];
-  if (gl < LIGHT_GROUND) return { base: NOTE_COLORS[ground], mark: oklchToHex(0.8, Math.min(mc, 0.09), mh) };
+  const known = notes.filter((n) => noteIcon(n) !== "drop");
+  const ground = known.length ? noteTone(known[0]) : FAMILY_TONES.drop;
+  const second = known.find((n) => noteIcon(n) !== noteIcon(known[0]));
+  const [, mc, mh] = second ? noteTone(second) : ground;
+  const base = oklchToHex(...ground);
+  if (ground[0] < LIGHT_GROUND) return { base, mark: oklchToHex(0.8, Math.min(mc, 0.09), mh) };
   // Darkened yellows turn olive, which reads as "green note". Pull them to brown.
   const hue = mh > 70 && mh < 115 ? 62 : mh;
-  return { base: NOTE_COLORS[ground], mark: oklchToHex(0.33, Math.min(mc, 0.07), hue) };
+  return { base, mark: oklchToHex(0.33, Math.min(mc, 0.07), hue) };
 }
 

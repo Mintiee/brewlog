@@ -168,3 +168,17 @@ describe("coffeeTones", () => {
     }));
   });
 });
+
+describe("notes with a colour of their own", () => {
+  const base = (n: string) => coffeeTones([n]).base;
+  it("tells the citruses apart", () => {
+    expect(new Set(["lemon", "orange", "Blood Orange", "lime"].map(base)).size).toBe(4);
+    expect(base("lemon")).toBe(NOTE_COLORS.citrus);
+  });
+  it("makes blood orange red-orange, not yellow", () => {
+    const [r, g, b] = base("Blood orange").match(/\w\w/g)!.map((h) => parseInt(h, 16));
+    expect(r).toBeGreaterThan(g * 1.6);
+    expect(g).toBeGreaterThan(b);
+  });
+  it("keeps orange blossom a flower", () => expect(base("orange blossom")).toBe(NOTE_COLORS.flower));
+});
