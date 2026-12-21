@@ -1,0 +1,10 @@
+.page { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: calc(var(--top) + var(--s6)) var(--s5) calc(var(--bot) + var(--s6)); background: var(--bg); color: var(--ink); font-family: var(--font-ui); line-height: 1.4; text-align: center; -webkit-font-smoothing: antialiased; }
+:where(.page button) { border: 0; font-family: inherit; color: inherit; cursor: pointer; }
+.column { width: 100%; max-width: 360px; }
+.mark { display: flex; flex-direction: column; align-items: center; gap: var(--s2); margin-bottom: 64px; }
+.mark h1 { font-size: var(--t5); font-weight: 700; letter-spacing: -0.03em; }
+.column h2 { font-size: var(--t4); font-weight: 600; margin-bottom: var(--s4); }
+.people { display: flex; flex-direction: column; gap: var(--s3); }
+.people small { font-size: var(--t1); font-weight: 500; opacity: 0.7; }
+.error { font-size: var(--t2); color: var(--bad); margin-top: var(--s3); }
+.note { font-size: var(--t2); color: var(--dim); margin-top: var(--s5); }

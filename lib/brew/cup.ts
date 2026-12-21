@@ -51,6 +51,21 @@ export function cupScores(rows: Brew[], people: People, members: Profile[]): { m
   return { me: all.find(isMe) ?? null, partner: all.find((s) => !isMe(s)) ?? null };
 }
 
+/** Where a person's score for a cup is kept, whether or not they have given one. */
+export interface Side { row: Brew; slot: 1 | 2; stars: number | null }
+
+/** Like cupScores, but also says where a missing score would go: each half of a split
+ *  has its own row, and otherwise the second person uses the second slot. */
+export function cupSides(rows: Brew[], people: People, members: Profile[]): { me: Side | null; partner: Side | null } {
+  const { me, partner } = cupScores(rows, people, members);
+  const side = (s: Score | null): Side | null => s && { row: rows.find((r) => r.id === s.brewId)!, slot: s.slot, stars: s.stars };
+  const second = (): Side | null => (rows.length === 1 ? { row: rows[0], slot: 2, stars: null } : null);
+  return {
+    me: side(me) ?? second(),
+    partner: side(partner) ?? (people.partner ? second() : null),
+  };
+}
+
 export const WAITING_MS = 24 * 60 * 60 * 1000;
 
 /** Cups still to rate, newest first: `fresh` ones ride in the cup bar, and after a

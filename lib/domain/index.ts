@@ -72,7 +72,7 @@ export function parseLocalDate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
-function parseTs(ts: string | number): number {
+export function parseTs(ts: string | number): number {
   return typeof ts === "number" ? ts : parseInt(ts, 10);
 }
 
@@ -469,6 +469,51 @@ export interface BrewEditForm {
   note: string;
 }
 
+/** The part of an edit that describes the physical pour. */
+export type PourForm = Pick<BrewEditForm, "date" | "dose" | "water" | "bypass" | "temp" | "grind" | "water_type">;
+
+/**
+ * Patches for a change to the pour itself: recipe, water, date. These move together on
+ * every row of a split, and nothing about anyone's rating is written. rated_at is
+ * touched only when the date moves, so correcting a grind setting on this phone can't
+ * undo a rating the other phone has just saved.
+ */
+export function pourEditPatch(opts: {
+  target: Brew; siblings: Brew[]; form: PourForm; coffee?: Coffee; brews?: Brew[];
+}): Array<{ id: string; patch: Partial<Brew> }> {
+  const { target, siblings, form, coffee, brews } = opts;
+  const oldStartMs = parseTs(target.started_at);
+  // The form only knows the day. Keep the time of day when the day hasn't changed,
+  // otherwise fixing a grind setting would move the cup to midnight.
+  const newStartMs = form.date === localISODate(oldStartMs) ? oldStartMs : parseLocalDate(form.date).getTime();
+  const dateDelta = newStartMs - oldStartMs;
+
+  // If only the opened row's date changed, a sibling would keep the old date, fall into
+  // a different journal day, and surface as a phantom duplicate.
+  const shared: Partial<Brew> = {
+    dose: form.dose,
+    water: form.water,
+    bypass: form.bypass,
+    temp: form.temp,
+    grind: form.grind,
+    ratio: recipeRatio(form),
+    water_type: form.water_type,
+    started_at: String(newStartMs),
+  };
+  // Move the rest snapshot with the date. Caveat: restForBrew branches on the bag's
+  // *current* activeGrams, so on a long-finished bag this can take the calendar branch
+  // where the original took the freeze-adjusted one. Still better than a stale value.
+  if (dateDelta !== 0 && coffee) shared.rest_days = restForBrew(coffee, brews ?? [], newStartMs);
+
+  return [target, ...siblings.filter((s) => s.id !== target.id)].map((row) => ({
+    id: row.id,
+    // A rated row's rated_at keeps its offset from the start time.
+    patch: dateDelta !== 0 && row.rated_at != null
+      ? { ...shared, rated_at: String(parseTs(row.rated_at) + dateDelta) }
+      : { ...shared },
+  }));
+}
+
 /**
  * Build the update patches for a brew edit — one per affected row.
  *
@@ -496,48 +541,18 @@ export function brewEditPatch(opts: {
 }): Array<{ id: string; patch: Partial<Brew> }> {
   const { target, siblings, form, meName, nowMs = Date.now(), coffee, brews } = opts;
 
-  const oldStartMs = parseTs(target.started_at);
-  // The form only knows the day. Keep the time of day when the day hasn't changed,
-  // otherwise fixing a grind setting would move the cup to midnight.
-  const newStartMs = form.date === localISODate(oldStartMs) ? oldStartMs : parseLocalDate(form.date).getTime();
-  const dateDelta = newStartMs - oldStartMs;
-
-  // Fields describing the one physical brew. If only the opened row's date
-  // changed, a sibling would keep the old date, fall into a different journal
-  // day-group, and surface as a phantom "duplicate" card linked by session_id.
-  const shared: Partial<Brew> = {
-    dose: form.dose,
-    water: form.water,
-    bypass: form.bypass,
-    temp: form.temp,
-    grind: form.grind,
-    ratio: recipeRatio(form),
-    water_type: form.water_type,
-    started_at: String(newStartMs),
-  };
-
-  // Move the rest snapshot with the date. Caveat: restForBrew branches on the
-  // bag's *current* activeGrams, so on a long-finished bag this can take the
-  // calendar branch where the original snapshot took the freeze-adjusted one.
-  // Still better than a knowingly-stale value feeding the rest-vs-rating stat.
-  if (dateDelta !== 0 && coffee) {
-    shared.rest_days = restForBrew(coffee, brews ?? [], newStartMs);
-  }
-
-  // A rated row's rated_at keeps its offset from the start time.
-  const shiftRatedAt = (row: Brew) =>
-    row.rated_at != null ? String(parseTs(row.rated_at) + dateDelta) : null;
+  const [pour, ...others] = pourEditPatch({ target, siblings, form, coffee, brews });
 
   const rated = form.stars > 0;
   // Never clear rated_at once set: `pending` derives from it, and a row that was
   // deliberately resolved as "not rated" (rated_at set, stars null) must not fall
   // back into the pending queue just because its stars are still 0.
   const targetRatedAt = target.rated_at != null
-    ? shiftRatedAt(target)
+    ? pour.patch.rated_at ?? target.rated_at
     : rated ? String(nowMs) : null;
 
   const targetPatch: Partial<Brew> = {
-    ...shared,
+    ...pour.patch,
     stars: rated ? form.stars : null,
     stars2: form.stars2 > 0 ? form.stars2 : null,
     taster2: form.stars2 > 0 ? (form.taster2 || null) : null,
@@ -553,13 +568,8 @@ export function brewEditPatch(opts: {
     ...(rated && !target.taster1 ? { taster1: meName } : {}),
   };
 
-  return [
-    { id: target.id, patch: targetPatch },
-    // Siblings take the shared pour only; each keeps its own taster's rating.
-    ...siblings
-      .filter((s) => s.id !== target.id)
-      .map((s) => ({ id: s.id, patch: { ...shared, rated_at: shiftRatedAt(s) } })),
-  ];
+  // Siblings take the shared pour only; each keeps its own taster's rating.
+  return [{ id: target.id, patch: targetPatch }, ...others];
 }
 
 /** Whose "waiting to rate" list a brew belongs in: the person it was handed off

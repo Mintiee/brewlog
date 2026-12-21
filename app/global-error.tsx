@@ -1,5 +1,6 @@
 "use client";
 
+/** Replaces the root layout, so tokens.css isn't loaded: these are its values. */
 export default function GlobalError({
   error,
   unstable_retry,
@@ -8,20 +9,17 @@ export default function GlobalError({
   unstable_retry: () => void;
 }) {
   return (
-    <html lang="en">
-      <body style={{ margin: 0, background: "#0c0b0a", color: "#f4eee4", fontFamily: "system-ui, sans-serif", display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", textAlign: "center" }}>
-        <div style={{ padding: 32, maxWidth: 340 }}>
-          <div style={{ fontSize: 15, color: "rgba(244,238,228,0.56)", marginBottom: 6 }}>Something went wrong</div>
-          <div style={{ fontSize: 13, color: "rgba(244,238,228,0.30)", marginBottom: 24, fontFamily: "monospace" }}>
-            {error.digest ?? "unknown error"}
-          </div>
+    <html lang="en" style={{ colorScheme: "dark" }}>
+      <body style={{ margin: 0, minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", background: "#111010", color: "#f4eee4", fontFamily: "system-ui, sans-serif", textAlign: "center" }}>
+        <div style={{ padding: 32, maxWidth: 320 }}>
+          <h1 style={{ fontSize: 21, fontWeight: 600, margin: "0 0 8px" }}>Something went wrong</h1>
+          <p style={{ fontSize: 15, color: "#aaa298", margin: "0 0 24px", overflowWrap: "anywhere" }}>
+            brewlog couldn’t show this screen{error.digest ? ` (${error.digest})` : ""}.
+          </p>
           <button
+            type="button"
             onClick={() => unstable_retry()}
-            style={{
-              background: "#d2734e", color: "#1a0f06", border: "none", cursor: "pointer",
-              fontFamily: "inherit", fontSize: 15, fontWeight: 600,
-              padding: "13px 28px", borderRadius: 16,
-            }}
+            style={{ width: "100%", minHeight: 50, border: 0, borderRadius: 14, background: "#f4eee4", color: "#17100c", fontFamily: "inherit", fontSize: 17, fontWeight: 600, cursor: "pointer" }}
           >
             Try again
           </button>

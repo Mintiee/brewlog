@@ -130,9 +130,10 @@ export const SEED_BREWS: Brew[] = seedRows.map(([daysAgo, cid, bid, stars, acidi
     session_id: null,
     guest: false,
     stars,
-    stars2: null,
+    // Kris scored about two in three, sometimes agreeing.
+    stars2: i % 3 === 2 ? null : Math.min(5, Math.max(1, (stars as number) + [0, -0.5, 0, 0.5, 0, -1, 1][i % 7])),
     taster1: "You",
-    taster2: null,
+    taster2: i % 3 === 2 ? null : "Kris",
     acidity: to5(acidity as number),
     sweetness: to5(sweetness as number),
     body: to5(body as number),

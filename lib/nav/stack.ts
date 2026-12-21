@@ -12,7 +12,8 @@ export type Overlay =
   | { kind: "bag-form"; coffeeId?: string }
   | { kind: "brew"; coffeeId?: string; editBrewId?: string }
   | { kind: "cup"; brewId: string }
-  | { kind: "settings" };
+  | { kind: "settings" }
+  | { kind: "import" };
 
 export interface Entry {
   key: number;

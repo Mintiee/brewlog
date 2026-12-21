@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/browser";
-import { Icon } from "@/components/ui";
+import { Button, Icon } from "@/components/kit";
+import css from "./login.module.css";
 
 // No-auth test mode: pick who you are, no email/password. Auth returns later.
 const PEOPLE = ["Min-Taec", "Kris"];
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const [remembered, setRemembered] = useState<string | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- storage is only readable after mount
     try { setRemembered(localStorage.getItem(REMEMBER_KEY)); } catch { /* ignore */ }
   }, []);
 
@@ -38,6 +40,7 @@ export default function LoginPage() {
       }
       try { localStorage.setItem(REMEMBER_KEY, name); } catch { /* ignore */ }
       // Full navigation so the server picks up the new session cookie.
+      // eslint-disable-next-line react-hooks/immutability -- a navigation, not a render-time write
       window.location.href = "/";
     } catch (e) {
       setLoading(null);
@@ -51,52 +54,25 @@ export default function LoginPage() {
     : PEOPLE;
 
   return (
-    <div style={{
-      minHeight: "100dvh", background: "var(--bg)", display: "flex", flexDirection: "column",
-      alignItems: "center", justifyContent: "center", padding: "32px 20px",
-      fontFamily: "var(--font-ui)",
-    }}>
-      <div style={{ width: "100%", maxWidth: 390 }}>
-        {/* Logo / wordmark */}
-        <div style={{ textAlign: "center", marginBottom: 40 }}>
-          <div style={{ color: "var(--accent)", display: "inline-flex", marginBottom: 12 }}>
-            <Icon name="brew" size={40} stroke={1.4} />
-          </div>
-          <h1 style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--ink)" }}>brewlog</h1>
-          <p style={{ fontSize: 13.5, color: "var(--ink-dim)", marginTop: 6 }}>Pour-over logging & shelf</p>
+    <main className={css.page}>
+      <div className={css.column}>
+        <div className={css.mark}>
+          <Icon name="brew" size={48} stroke={1.4} />
+          <h1>brewlog</h1>
         </div>
 
-        <div className="card" style={{ padding: 20 }}>
-          <div className="label" style={{ marginBottom: 12, textAlign: "center" }}>Who&apos;s brewing?</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {ordered.map((name) => (
-              <button
-                key={name}
-                className="btn btn-accent"
-                style={{
-                  width: "100%", justifyContent: "center", fontSize: 16,
-                  opacity: loading && loading !== name ? 0.5 : 1,
-                }}
-                disabled={!!loading}
-                onClick={() => enterAs(name)}
-              >
-                {loading === name ? "Setting up…" : name}
-                {remembered === name && loading == null && (
-                  <span style={{ fontSize: 12, color: "var(--ink-dim)", marginLeft: 8 }}>· last used</span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          {error && (
-            <p style={{ fontSize: 12.5, color: "#c9755f", marginTop: 12, textAlign: "center" }}>{error}</p>
-          )}
+        <h2>Who’s brewing?</h2>
+        <div className={css.people}>
+          {ordered.map((name, i) => (
+            <Button key={name} look={i === 0 ? "primary" : "quiet"} disabled={!!loading} onClick={() => enterAs(name)}>
+              {loading === name ? "Setting up…" : name}
+              {remembered === name && loading == null && <small>last used</small>}
+            </Button>
+          ))}
         </div>
-
-        <p style={{ fontSize: 11.5, color: "var(--ink-faint)", textAlign: "center", marginTop: 20, lineHeight: 1.5 }}>
-          Two people share one shelf and brew log — each rates and logs as themselves.
-        </p>
+        {error && <p className={css.error} role="alert">{error}</p>}
+        <p className={css.note}>You share one shelf and brew log, and each rates and logs as yourself.</p>
       </div>
-    </div>
+    </main>
   );
 }

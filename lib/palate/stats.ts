@@ -66,7 +66,7 @@ function deduplicateSessions(brews: Brew[]): Brew[] {
 
 // Raw process name, anaerobic/anoxic variants lumped (matches the texture-free
 // stats grouping used elsewhere).
-function processLabel(raw: string): string | null {
+export function processLabel(raw: string): string | null {
   const p = (raw || "").trim();
   if (!p) return null;
   return /anaerobic|anoxic/i.test(p) ? "Anaerobic" : p;

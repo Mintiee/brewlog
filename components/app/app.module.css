@@ -1,8 +1,9 @@
 .root { position: fixed; inset: 0; max-width: 480px; margin: 0 auto; overflow: clip; background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: var(--t3); line-height: 1.4; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
-.root input, .root textarea { user-select: text; -webkit-user-select: text; }
-.root button { font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; touch-action: manipulation; }
-.root :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.root [tabindex="-1"]:focus { outline: none; }
+:where(.root) input, :where(.root) textarea { user-select: text; -webkit-user-select: text; }
+/* :where() keeps these resets weaker than any component's own class. */
+:where(.root) button { font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer; touch-action: manipulation; }
+:where(.root) :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+:where(.root) [tabindex="-1"]:focus { outline: none; }
 .base { position: absolute; inset: 0; }
 .view { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: calc(var(--top) + var(--s4)) var(--s4) calc(var(--bot) + 150px); }
 .view[hidden] { display: none; }
@@ -20,6 +21,9 @@
 .cupbar small { display: block; font-size: var(--t2); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cupbar.wrap small { white-space: normal; }
 .cupbar .act { align-self: stretch; padding: 0 var(--s4); font-weight: 700; }
+/* Over an open page or sheet: at the top, clear of the sheet's own button. */
+.over { position: absolute; inset: calc(var(--top) + var(--s2)) var(--s2) auto; z-index: 20; }
+.over .cupbar { box-shadow: 0 12px 40px var(--scrim); }
 @keyframes rise { from { transform: translateY(40px) scale(0.94); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) { .root *, .root { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

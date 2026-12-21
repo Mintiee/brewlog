@@ -230,10 +230,12 @@ export function AppProvider({ children, initialData }: { children: ReactNode; in
         rollback,
         descriptor,
         onQueued: () => update("queuedCount", (c) => c + 1),
-        onError: (message) => setLastError({
-          message,
-          retry: () => { setLastError(null); apply(); void run(); },
-        }),
+        onError: (message) => {
+          // Both halves of a split can fail together. There is one banner, so its Retry
+          // has to carry any failure it replaces, or that write is silently lost.
+          const earlier = store.get().lastError?.retry;
+          setLastError({ message, retry: () => { earlier?.(); setLastError(null); apply(); void run(); } });
+        },
       });
       return run();
     };

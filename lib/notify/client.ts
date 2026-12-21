@@ -110,6 +110,18 @@ export async function enablePush(vapidPublicKey: string): Promise<"granted" | "d
   }
 }
 
+/** Is this device actually subscribed? Permission alone doesn't say: it stays granted
+ *  after reminders are switched off. */
+export async function isSubscribed(): Promise<boolean> {
+  if (!pushSupported() || Notification.permission !== "granted") return false;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    return (await reg.pushManager.getSubscription()) != null;
+  } catch {
+    return false;
+  }
+}
+
 export async function disablePush(): Promise<void> {
   if (!pushSupported()) return;
   try {
