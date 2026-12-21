@@ -1,0 +1,45 @@
+/* You are a filled dot, your partner a ring, on one line from 1 to 5. */
+.key { display: flex; align-items: center; gap: var(--s2); margin: var(--s4) var(--s1) 0; font-size: var(--t2); }
+.key span { margin-left: auto; color: var(--dim); }
+.dot, .ring { width: 14px; height: 14px; border-radius: var(--round); }
+.dot { background: var(--ink); }
+.ring { box-shadow: inset 0 0 0 2.5px var(--dim); }
+.key .ring { margin-left: var(--s2); }
+
+.line, .count { display: grid; gap: var(--s3); align-items: center; min-height: 50px; padding: var(--s1); font-size: var(--t2); line-height: 1.25; }
+.line { grid-template-columns: 112px minmax(0, 1fr) 30px 30px; }
+.line.solo { grid-template-columns: 112px minmax(0, 1fr) 30px; }
+.label { overflow-wrap: anywhere; }
+.label small { display: block; font-size: var(--t1); color: var(--dim); }
+.axis { position: relative; height: 14px; margin: 0 11px; background: linear-gradient(var(--line), var(--line)) center / 100% 2px no-repeat; }
+.axis b { position: absolute; top: 0; margin-left: -7px; }
+/* wider than the dot, so both show when the scores match */
+.axis .ring { width: 22px; height: 22px; top: -4px; margin-left: -11px; }
+.num { font-family: var(--font-mono); font-weight: 500; letter-spacing: -0.04em; text-align: right; }
+.dim { color: var(--dim); }
+
+.count { grid-template-columns: 112px minmax(0, 1fr) 30px; min-height: 40px; }
+.track { height: 6px; }
+.track i { display: block; height: 100%; border-radius: var(--round); background: var(--rail); }
+
+.agree { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; padding: var(--s1) var(--s1) var(--s2); }
+.agree i { height: 26px; border-radius: var(--r1); background: var(--up2); }
+.agree .yes { background: var(--ink); }
+.foot { font-size: var(--t1); color: var(--dim); margin: 0 var(--s1); }
+.said { font-size: var(--t2); color: var(--dim); margin: var(--s1) var(--s1) 0; }
+
+.trend { display: block; width: 100%; height: auto; }
+.trend path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mine path { stroke: var(--ink); }
+.mine circle { fill: var(--ink); }
+.theirs path { stroke: var(--rail); }
+.theirs circle { fill: none; stroke: var(--dim); stroke-width: 2.5; }
+
+.filter { margin-top: var(--s5); }
+.insight { padding: var(--s5) var(--s1) 0; }
+.insight div { display: flex; align-items: center; justify-content: space-between; }
+.insight h2 { font-size: var(--t3); font-weight: 600; }
+.insight p { font-size: var(--t2); color: var(--dim); }
+.insight .waiting { opacity: 0.5; }
+.spin svg { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
