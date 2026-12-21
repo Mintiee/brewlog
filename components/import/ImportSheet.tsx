@@ -11,21 +11,23 @@
  *
  * On commit: calls importCoffees() from AppContext, which batch-inserts with
  * optimistic prepend + single persist (full rollback on failure).
+ *
+ * It covers whichever layer (page or sheet) renders it, rather than joining the
+ * overlay stack.
  */
-import { useState, useRef, useCallback } from "react";
-import { Sheet } from "@/components/ui/Sheet";
-import { SheetHeader } from "@/components/ui/SheetHeader";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { Icon } from "@/components/ui/Icon";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
+import { Button, Empty, Icon, IconButton, Segmented, Stepper, TextInput } from "@/components/kit";
+import kit from "@/components/kit/kit.module.css";
 import { useApp } from "@/lib/store/AppContext";
 import { parseBeanConqueror } from "@/lib/import/beanconqueror";
 import { parseCsv } from "@/lib/import/csv";
 import { markDuplicates } from "@/lib/import/dedup";
 import { toCoffee, ROAST_ENUM, normalizeRoast } from "@/lib/import/materialize";
 import { IMPORT_PROMPT, CSV_COLUMNS, CSV_EXAMPLE } from "@/lib/import/prompt";
-import { Stepper } from "@/components/ui/Stepper";
 import type { ReviewCoffee } from "@/lib/import/types";
 import type { Coffee } from "@/lib/types";
+import css from "./import.module.css";
 
 type Source = "bc" | "csv" | "paste";
 type Phase = "source" | "parsing" | "review" | "committing" | "done";
@@ -36,6 +38,24 @@ interface ImportSheetProps {
 }
 
 // ---- Inline field editors for the review step ----
+
+const FIELDS = [
+  ["roaster", "Roaster"], ["name", "Name"], ["origin", "Origin"], ["region", "Region"],
+  ["varietal", "Varietal"], ["process", "Process"], ["roasted_at", "Roast date"],
+] as const;
+
+const ROASTS = ROAST_ENUM.map((r) => ({ value: r, label: r.replace(/^\w/, (c) => c.toUpperCase()).replace(/-/g, " ") }));
+
+/** Holds what was typed, so a comma isn't eaten before the next note starts. */
+function NotesInput({ notes, onChange }: { notes: string[]; onChange: (notes: string[]) => void }) {
+  const [text, setText] = useState(() => notes.join(", "));
+  return (
+    <label>
+      <span className={css.label}>Tasting notes, comma separated</span>
+      <TextInput value={text} placeholder="cherry, chocolate, caramel" onChange={(e) => { setText(e.target.value); onChange(e.target.value.split(",").map((s) => s.trim()).filter(Boolean)); }} />
+    </label>
+  );
+}
 
 function ReviewRow({
   item,
@@ -51,123 +71,37 @@ function ReviewRow({
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div style={{
-      border: `1px solid ${item.isDuplicate ? "var(--accent)" : "var(--line)"}`,
-      borderRadius: 13,
-      marginBottom: 8,
-      background: included ? "var(--surface)" : "var(--surface-muted, var(--surface))",
-      opacity: included ? 1 : 0.5,
-      overflow: "hidden",
-    }}>
-      {/* Row summary */}
-      <div
-        style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 13px", cursor: "pointer" }}
-        onClick={() => setExpanded((v) => !v)}
-      >
-        {/* Toggle include */}
-        <button
-          onClick={(e) => { e.stopPropagation(); onToggle(); }}
-          aria-label={included ? "Exclude this coffee" : "Include this coffee"}
-          style={{
-            flexShrink: 0, width: 22, height: 22, borderRadius: 6,
-            background: included ? "var(--accent)" : "var(--surface)",
-            border: included ? "none" : "1.5px solid var(--ink-faint)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            cursor: "pointer",
-          }}
-        >
-          {included && <Icon name="check" size={13} stroke={2.5} style={{ color: "var(--bg)" }} />}
+    <div className={`${css.row} ${included ? "" : css.off}`}>
+      <div className={css.summary}>
+        <button type="button" role="checkbox" aria-checked={included} aria-label={`Include ${item.name || "this coffee"}`} className={css.check} onClick={onToggle}>
+          <i>{included && <Icon name="check" size={16} stroke={2.5} />}</i>
         </button>
-
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, fontSize: 14.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {item.name || <span style={{ color: "var(--ink-faint)" }}>Untitled</span>}
-          </div>
-          <div className="label" style={{ color: "var(--ink-faint)" }}>
-            {item.roaster}
-            {item.origin ? ` · ${item.origin}` : ""}
-            {item.roasted_at ? ` · ${item.roasted_at}` : ""}
-            {item.grams ? ` · ${item.grams}g` : ""}
-          </div>
-        </div>
-
-        {item.isDuplicate && (
-          <span className="chip" style={{ flexShrink: 0, fontSize: 10.5, color: "var(--accent)" }}>
-            duplicate
+        <button type="button" className={css.open} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+          <span className={css.name}>
+            <b>{item.name || "Untitled"}</b>
+            <small>{[item.roaster, item.origin, item.roasted_at, item.grams ? `${item.grams} g` : ""].filter(Boolean).join(" · ")}</small>
           </span>
-        )}
-
-        <Icon
-          name="chev"
-          size={14}
-          stroke={2}
-          style={{ color: "var(--ink-faint)", flexShrink: 0, transform: expanded ? "rotate(90deg)" : "none", transition: "transform .15s ease" }}
-        />
+          {item.isDuplicate && <span className={css.dupe}>Duplicate</span>}
+          <Icon name={expanded ? "chevDown" : "chev"} size={16} />
+        </button>
       </div>
 
-      {/* Expanded editor */}
       {expanded && (
-        <div style={{ borderTop: "1px solid var(--line)", padding: "12px 13px" }}>
-          {(["roaster", "name", "origin", "region", "varietal", "process", "roasted_at"] as const).map((field) => (
-            <label key={field} style={{ display: "block", marginBottom: 10 }}>
-              <div className="label" style={{ marginBottom: 4, color: "var(--ink-faint)" }}>{field.replace(/_/g, " ")}</div>
-              <input
-                value={(item[field] as string) ?? ""}
-                onChange={(e) => onChange({ [field]: e.target.value })}
-                style={{
-                  width: "100%", padding: "9px 12px", borderRadius: 10,
-                  background: "var(--bg)", border: "1px solid var(--line)",
-                  color: "var(--ink)", fontFamily: "var(--font-ui)", fontSize: 15,
-                  outline: "none", boxSizing: "border-box",
-                }}
-              />
+        <div className={css.editor}>
+          {FIELDS.map(([field, label]) => (
+            <label key={field}>
+              <span className={css.label}>{label}</span>
+              <TextInput value={item[field] ?? ""} onChange={(e) => onChange({ [field]: e.target.value })} />
             </label>
           ))}
-          <label style={{ display: "block", marginBottom: 10 }}>
-            <div className="label" style={{ marginBottom: 4, color: "var(--ink-faint)" }}>roast</div>
-            <select
-              // Parsed rows carry the source's own wording ("Medium Roast", a BC
-              // enum, a CSV typo) — normalise it to one of our five so the select
-              // shows what will actually be saved rather than falling back blank.
-              value={normalizeRoast(item.roast)}
-              onChange={(e) => onChange({ roast: e.target.value })}
-              style={{
-                width: "100%", padding: "9px 12px", borderRadius: 10,
-                background: "var(--bg)", border: "1px solid var(--line)",
-                color: "var(--ink)", fontFamily: "var(--font-ui)", fontSize: 15,
-                outline: "none", boxSizing: "border-box",
-              }}
-            >
-              {ROAST_ENUM.map((r) => (
-                <option key={r} value={r}>{r.replace(/-/g, " ")}</option>
-              ))}
-            </select>
-          </label>
-          <Stepper
-            icon="scale"
-            label="Bag size"
-            unit="g"
-            step={25}
-            min={0}
-            max={2000}
-            dense
-            value={item.grams ?? 250}
-            onChange={(v) => onChange({ grams: v })}
-          />
-          <label style={{ display: "block", marginBottom: 0 }}>
-            <div className="label" style={{ marginBottom: 4, color: "var(--ink-faint)" }}>notes (comma-separated)</div>
-            <input
-              value={(item.notes ?? []).join(", ")}
-              onChange={(e) => onChange({ notes: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
-              placeholder="cherry, chocolate, caramel"
-              style={{
-                width: "100%", padding: "9px 12px", borderRadius: 10,
-                background: "var(--bg)", border: "1px solid var(--line)",
-                color: "var(--ink)", fontFamily: "var(--font-ui)", fontSize: 15,
-                outline: "none", boxSizing: "border-box",
-              }}
-            />
-          </label>
+          <span className={css.label}>Roast</span>
+          {/* Parsed rows carry the source's own wording, so show what will be saved. */}
+          <Segmented label="Roast" options={ROASTS} value={normalizeRoast(item.roast)} onChange={(roast) => onChange({ roast })} />
+          <div className={css.size}>
+            <span className={css.label}>Bag size</span>
+            <Stepper label="Bag size" unit=" g" step={25} min={0} max={2000} value={item.grams ?? 250} onChange={(v) => onChange({ grams: v })} />
+          </div>
+          <NotesInput notes={item.notes ?? []} onChange={(notes) => onChange({ notes })} />
         </div>
       )}
     </div>
@@ -177,7 +111,12 @@ function ReviewRow({
 // ---- Main component ----
 
 export function ImportSheet({ open, onClose }: ImportSheetProps) {
-  const { coffees, importCoffees, llmEnabled } = useApp();
+  const { coffees, importCoffees, llmEnabled, authed, lastError } = useApp();
+  const [saveFailed, setSaveFailed] = useState(false);
+  // The covering layer is found from where this is rendered, which may be far down a
+  // scrolled page; covering that layer keeps the wizard in view.
+  const [host, setHost] = useState<Element | null>(null);
+  const anchor = useCallback((el: HTMLSpanElement | null) => { if (el) setHost(el.closest('[role="dialog"]') ?? el.parentElement); }, []);
 
   const [phase, setPhase] = useState<Phase>("source");
   const [source, setSource] = useState<Source>("bc");
@@ -199,9 +138,18 @@ export function ImportSheet({ open, onClose }: ImportSheetProps) {
     setIncluded(new Set());
     setImportedCount(0);
     setPasteText("");
+    setSaveFailed(false);
   }, []);
 
-  const handleClose = () => { reset(); onClose(); };
+  const handleClose = useCallback(() => { reset(); onClose(); }, [reset, onClose]);
+
+  // Escape closes this first, not the page underneath.
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); handleClose(); } };
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  }, [open, handleClose]);
 
   // ---- File input ----
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -301,12 +249,15 @@ export function ImportSheet({ open, onClose }: ImportSheetProps) {
     });
     if (!toAdd.length) { handleClose(); return; }
     setPhase("committing");
+    setSaveFailed(false);
     const ok = await importCoffees(toAdd);
-    if (ok) {
+    // Signed out (sample data) the batch stays on this device, and reports false.
+    if (ok || !authed) {
       setImportedCount(toAdd.length);
       setPhase("done");
     } else {
-      // Error banner is shown by AppContext; go back to review
+      // Nothing was saved: go back and say so.
+      setSaveFailed(true);
       setPhase("review");
     }
   };
@@ -324,265 +275,116 @@ export function ImportSheet({ open, onClose }: ImportSheetProps) {
 
   if (!open) return null;
 
-  return (
-    <Sheet open={open} onClose={handleClose}>
-      <div className="screen-pad" style={{ paddingTop: 6, minHeight: 400, paddingBottom: 24 }}>
+  const plural = (n: number) => `${n} coffee${n === 1 ? "" : "s"}`;
+  const title = phase === "review" || phase === "committing" ? `Review ${plural(rows.length)}` : "Import coffees";
+  const busy = phase === "parsing";
+  const fileButton = (label: string) => (
+    <Button disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? "Reading file…" : label}</Button>
+  );
+  const warningList = warnings.map((w, i) => <p key={i} className={css.text}>{w}</p>);
 
-        {/* Source selection */}
+  const view = (
+    <div className={css.layer} role="region" aria-label="Import coffees">
+      <div className={css.head}>
+        <h2>{title}</h2>
+        <IconButton icon="close" label="Close import" onClick={handleClose} />
+      </div>
+
+      <div className={css.body}>
         {(phase === "source" || phase === "parsing") && (
           <>
-            <SheetHeader title="Import coffees" onClose={handleClose} />
+            {parseError && <p className={css.error} role="alert">{parseError}</p>}
+            <Segmented
+              label="Import from" raised value={source} onChange={setSource}
+              options={[
+                { value: "bc" as Source, label: "Bean Conqueror" },
+                { value: "csv" as Source, label: "CSV" },
+                ...(llmEnabled ? [{ value: "paste" as Source, label: "Paste text" }] : []),
+              ]}
+            />
 
-            {parseError && (
-              <div style={{
-                background: "color-mix(in srgb, var(--bad, #b65f4f) 90%, transparent)",
-                color: "#fff", borderRadius: 10, padding: "10px 13px",
-                fontSize: 13, marginBottom: 14, lineHeight: 1.5,
-              }}>
-                {parseError}
-              </div>
-            )}
-
-            {/* Source tabs */}
-            <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-              {([
-                { key: "bc" as Source, label: "Bean Conqueror" },
-                { key: "csv" as Source, label: "CSV" },
-                ...(llmEnabled ? [{ key: "paste" as Source, label: "Paste text" }] : []),
-              ]).map(({ key, label }) => (
-                <button
-                  key={key}
-                  onClick={() => setSource(key)}
-                  className={source === key ? "btn btn-accent" : "btn btn-ghost"}
-                  style={{ fontSize: 13, padding: "0 14px", height: 36, borderRadius: 10 }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {/* Bean Conqueror */}
             {source === "bc" && (
-              <div>
-                <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "var(--ink-dim)", marginBottom: 16 }}>
-                  Export your beans from Bean Conqueror: <strong>Settings → Backup &amp; Export → Export JSON</strong>. Then pick the file below.
-                </p>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".json"
-                  onChange={handleFile}
-                  style={{ display: "none" }}
-                />
-                <button
-                  className="btn btn-accent"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={phase === "parsing"}
-                  style={{ width: "100%", height: 52 }}
-                >
-                  {phase === "parsing"
-                    ? <><Icon name="bean" size={18} stroke={1.8} /> Reading file…</>
-                    : <><Icon name="bean" size={18} stroke={1.8} /> Choose .json file</>}
-                </button>
+              <div className={css.stack}>
+                <p className={css.text}>Export your beans from Bean Conqueror: <strong>Settings → Backup &amp; Export → Export JSON</strong>. Then pick the file.</p>
+                <input key="bc" ref={fileRef} type="file" accept=".json" onChange={handleFile} className={css.hidden} />
+                {fileButton("Choose .json file")}
               </div>
             )}
 
-            {/* CSV */}
             {source === "csv" && (
-              <div>
-                <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "var(--ink-dim)", marginBottom: 14 }}>
-                  No CSV yet? Ask ChatGPT or Claude to format your coffee list using this prompt:
-                </p>
-
-                {/* Prompt expander */}
-                <button
-                  onClick={() => setShowPrompt((v) => !v)}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 6, width: "100%",
-                    background: "var(--surface)", border: "1px solid var(--line)",
-                    borderRadius: 10, padding: "9px 13px", cursor: "pointer",
-                    color: "var(--ink-dim)", fontSize: 13, marginBottom: 10,
-                  }}
-                >
-                  <Icon name="chev" size={13} stroke={2}
-                    style={{ transform: showPrompt ? "rotate(90deg)" : "none", transition: "transform .15s ease" }} />
-                  How to make this CSV
+              <div className={css.stack}>
+                <p className={css.text}>No CSV yet? Ask ChatGPT or Claude to format your coffee list using this prompt.</p>
+                <button type="button" className={css.link} aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
+                  <Icon name={showPrompt ? "chevDown" : "chev"} size={16} />How to make this CSV
                 </button>
-
                 {showPrompt && (
-                  <div style={{ marginBottom: 14, position: "relative" }}>
-                    <pre style={{
-                      background: "var(--surface)", border: "1px solid var(--line)",
-                      borderRadius: 10, padding: "12px 13px", fontSize: 12,
-                      whiteSpace: "pre-wrap", wordBreak: "break-word",
-                      color: "var(--ink-dim)", lineHeight: 1.5,
-                      maxHeight: 220, overflowY: "auto",
-                    }}>
-                      {IMPORT_PROMPT}
-                    </pre>
-                    <button
-                      onClick={copyPrompt}
-                      className="btn btn-ghost"
-                      style={{
-                        position: "absolute", top: 8, right: 8, height: 28,
-                        padding: "0 10px", fontSize: 11.5, borderRadius: 7,
-                      }}
-                    >
-                      {promptCopied ? "Copied!" : "Copy"}
-                    </button>
-                    <div className="label" style={{ marginTop: 8, color: "var(--ink-ghost)" }}>
-                      Columns: <code style={{ fontSize: 11 }}>{CSV_COLUMNS}</code>
-                    </div>
-                    <div className="label" style={{ marginTop: 4, color: "var(--ink-ghost)" }}>
-                      Example: <code style={{ fontSize: 11 }}>{CSV_EXAMPLE}</code>
-                    </div>
-                  </div>
+                  <>
+                    <pre className={css.prompt}>{IMPORT_PROMPT}</pre>
+                    <Button look="quiet" onClick={copyPrompt}>{promptCopied ? "Copied" : "Copy prompt"}</Button>
+                    <p className={css.text}>Columns: <code className={css.code}>{CSV_COLUMNS}</code></p>
+                    <p className={css.text}>Example: <code className={css.code}>{CSV_EXAMPLE}</code></p>
+                  </>
                 )}
-
-                <input
-                  ref={source === "csv" ? fileRef : undefined}
-                  type="file"
-                  accept=".csv"
-                  onChange={handleFile}
-                  style={{ display: "none" }}
-                />
-                <button
-                  className="btn btn-accent"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={phase === "parsing"}
-                  style={{ width: "100%", height: 52 }}
-                >
-                  {phase === "parsing"
-                    ? <><Icon name="scale" size={18} stroke={1.8} /> Reading file…</>
-                    : <><Icon name="scale" size={18} stroke={1.8} /> Choose .csv file</>}
-                </button>
+                <input key="csv" ref={fileRef} type="file" accept=".csv" onChange={handleFile} className={css.hidden} />
+                {fileButton("Choose .csv file")}
               </div>
             )}
 
-            {/* Paste text (LLM-powered) */}
             {source === "paste" && llmEnabled && (
-              <div>
-                <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "var(--ink-dim)", marginBottom: 14 }}>
-                  Paste any description of your coffees — a list, a spreadsheet paste, notes — and the AI will structure them.
-                </p>
+              <div className={css.stack}>
+                <p className={css.text}>Paste any description of your coffees: a list, a spreadsheet, notes. The AI will structure them.</p>
                 <textarea
-                  value={pasteText}
+                  className={`${kit.input} ${css.area}`} rows={6} value={pasteText} aria-label="Coffees to import"
                   onChange={(e) => setPasteText(e.target.value)}
                   placeholder={"Koppi Ethiopia Guji, natural, light roast, ~200g\nFive Senses Kenya Kiambu, washed..."}
-                  rows={6}
-                  style={{
-                    width: "100%", padding: "12px 13px", borderRadius: 12,
-                    background: "var(--surface)", border: "1px solid var(--line)",
-                    color: "var(--ink)", fontFamily: "var(--font-ui)", fontSize: 14,
-                    resize: "vertical", outline: "none", boxSizing: "border-box",
-                    marginBottom: 12,
-                  }}
                 />
-                <button
-                  className="btn btn-accent"
-                  onClick={handleParse}
-                  disabled={!pasteText.trim() || phase === "parsing"}
-                  style={{ width: "100%", height: 52 }}
-                >
-                  {phase === "parsing"
-                    ? <><Icon name="spark" size={18} stroke={1.8} /> Parsing…</>
-                    : <><Icon name="spark" size={18} stroke={1.8} /> Parse with AI</>}
-                </button>
+                <Button onClick={handleParse} disabled={!pasteText.trim() || busy}>{busy ? "Reading…" : "Read with AI"}</Button>
               </div>
             )}
           </>
         )}
 
-        {/* Review */}
         {phase === "review" && (
           <>
-            <SheetHeader title={`Review ${rows.length} coffee${rows.length === 1 ? "" : "s"}`} onClose={handleClose} />
-
-            {warnings.length > 0 && (
-              <div style={{
-                background: "var(--surface)", border: "1px solid var(--line)",
-                borderRadius: 10, padding: "9px 12px", marginBottom: 12,
-              }}>
-                <div className="label" style={{ marginBottom: 4 }}>Warnings</div>
-                {warnings.map((w, i) => (
-                  <div key={i} style={{ fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.4 }}>· {w}</div>
-                ))}
-              </div>
-            )}
-
-            {/* Select all / count */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-              <button
-                onClick={toggleAll}
-                style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ink-dim)", fontSize: 13, padding: 0 }}
-              >
-                {included.size === rows.length ? "Deselect all" : "Select all"}
-              </button>
-              <span className="label">{included.size} of {rows.length} selected</span>
+            {saveFailed && <p className={css.error} role="alert">Nothing was imported. {lastError?.message ?? "The coffees couldn’t be saved."}</p>}
+            {warningList}
+            <div className={css.bar}>
+              <button type="button" className={css.link} onClick={toggleAll}>{included.size === rows.length ? "Deselect all" : "Select all"}</button>
+              <span>{included.size} of {rows.length} selected</span>
             </div>
-
             {rows.some((r) => r.isDuplicate) && (
-              <div style={{ fontSize: 12.5, color: "var(--accent)", marginBottom: 10, lineHeight: 1.4 }}>
-                Duplicates (matching roaster + name) are unchecked by default — include them if you want to keep them.
-              </div>
+              <p className={css.text}>Duplicates (same roaster and name) are unchecked. Check them to keep them anyway.</p>
             )}
-
-            <div style={{ maxHeight: "44vh", overflowY: "auto" }}>
-              {rows.map((r, i) => (
-                <ReviewRow
-                  key={i}
-                  item={r}
-                  included={included.has(i)}
-                  onToggle={() => toggleRow(i)}
-                  onChange={(patch) => updateRow(i, patch)}
-                />
-              ))}
-            </div>
-
-            <button
-              className="btn btn-accent"
-              onClick={handleCommit}
-              disabled={included.size === 0}
-              style={{ width: "100%", height: 52, marginTop: 14 }}
-            >
-              Import {included.size} coffee{included.size === 1 ? "" : "s"}
-            </button>
+            {rows.map((r, i) => (
+              <ReviewRow key={i} item={r} included={included.has(i)} onToggle={() => toggleRow(i)} onChange={(patch) => updateRow(i, patch)} />
+            ))}
           </>
         )}
 
-        {/* Committing */}
-        {phase === "committing" && (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "60px 20px" }}>
-            <div className="shimmer" style={{ width: 48, height: 48, borderRadius: "50%", marginBottom: 16 }} />
-            <div style={{ fontSize: 16, fontWeight: 600 }}>Saving coffees…</div>
-          </div>
-        )}
+        {phase === "committing" && <Empty title="Saving coffees…" />}
 
-        {/* Done */}
         {phase === "done" && (
           <>
-            <SheetHeader title="Done!" onClose={handleClose} />
-            <EmptyState
-              icon="shelf"
-              title={`Imported ${importedCount} coffee${importedCount === 1 ? "" : "s"}`}
-              body="Your shelf has been updated. Tasting-note colours will fill in shortly."
-              iconSize={44}
-              pad="40px 20px"
-            />
+            <Empty title={`Imported ${plural(importedCount)}`} body="Your shelf has been updated. Tasting note colours fill in shortly.">
+              <Button look="quiet" onClick={handleClose}>Close</Button>
+            </Empty>
             {warnings.length > 0 && (
-              <div style={{ marginTop: 8 }}>
-                <div className="label" style={{ marginBottom: 4 }}>{warnings.length} row{warnings.length === 1 ? "" : "s"} skipped</div>
-                {warnings.map((w, i) => (
-                  <div key={i} style={{ fontSize: 12.5, color: "var(--ink-dim)", lineHeight: 1.4 }}>· {w}</div>
-                ))}
-              </div>
+              <>
+                <p className={css.label}>{warnings.length} row{warnings.length === 1 ? "" : "s"} skipped</p>
+                {warningList}
+              </>
             )}
-            <button className="btn btn-ghost" onClick={handleClose} style={{ width: "100%", height: 48, marginTop: 20 }}>
-              Close
-            </button>
           </>
         )}
       </div>
-    </Sheet>
+
+      {phase === "review" && (
+        <div className={css.foot}>
+          <Button onClick={handleCommit} disabled={included.size === 0}>Import {plural(included.size)}</Button>
+        </div>
+      )}
+    </div>
   );
+
+  return <><span ref={anchor} hidden />{host && createPortal(view, host)}</>;
 }
