@@ -1,6 +1,8 @@
 /* shelf */
 .header { display: flex; align-items: center; gap: var(--s2); margin: 0 var(--s1) var(--s4); }
-.header h1 { flex: 1; font-size: var(--t5); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.heading { flex: 1; min-width: 0; }
+.heading p { font-size: var(--t2); color: var(--dim); }
+.header h1 { font-size: var(--t5); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
 .initial { width: 44px; height: 44px; border-radius: var(--round); display: grid; place-content: center; flex: none; font-weight: 700; }
 .header .initial { background: var(--up); text-align: center; }
 
@@ -12,7 +14,15 @@
 .cardText { flex: 1; min-width: 0; }
 .cardText b { display: block; font-size: var(--t4); font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; }
 .cardText small { display: block; font-size: var(--t2); color: var(--dim); }
-.card > button:last-child { width: 48px; height: 48px; margin: 0 var(--s3); }
+/* the roaster stays whole: beside the name if it fits, else on the next line */
+.name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s2); white-space: normal; }
+.name small { line-height: 1.4; font-size: var(--t2); font-weight: 400; letter-spacing: 0; color: var(--dim); }
+.brew { flex: none; align-self: stretch; width: 72px; display: grid; place-content: center; justify-items: center; gap: var(--s1); border-radius: var(--r3); text-align: center; }
+.brew small, .origin small { font-size: var(--t1); line-height: 1.2; color: var(--dim); }
+.origin { flex: none; width: 60px; display: grid; justify-items: center; gap: var(--s1); text-align: center; overflow-wrap: anywhere; }
+.notes { display: flex; flex-wrap: wrap; column-gap: var(--s2); margin-top: 2px; font-size: var(--t1); color: var(--ink); }
+.notes span { display: flex; align-items: center; gap: 5px; }
+.notes span::before { content: ""; width: 7px; height: 7px; border-radius: var(--round); background: var(--c); flex: none; }
 .calm { margin: var(--s2) var(--s1); font-size: var(--t2); color: var(--dim); }
 
 .search { position: relative; margin-bottom: var(--s2); }

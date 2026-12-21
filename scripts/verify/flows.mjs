@@ -128,7 +128,7 @@ const flows = {
   },
 
   async bag(p, ok) {
-    await p.locator("main:visible").getByRole("button", { name: /^Hamasho/ }).click();
+    await p.locator("main:visible").getByRole("button", { name: /Hamasho Sey/ }).click();
     await settle(p);
     const ice = top(p).getByRole("slider");
     await ice.focus();

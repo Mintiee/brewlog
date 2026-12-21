@@ -3,12 +3,12 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { Button, DaySquares, Duo, Empty, Icon, IconButton, Row, Section, TextInput, Tile } from "@/components/kit";
 import { goTab } from "@/components/app/tabs";
 import { peopleOf } from "@/lib/brew/cup";
-import { coffeeStatus, cupsLeft, todayMidnightMs } from "@/lib/domain";
+import { avgDailyGrams, coffeeStatus, cupsLeft, formatDaysWorth, formatWeight, todayMidnightMs } from "@/lib/domain";
 import { coffeeHaystack, filterCoffees, isFilterActive, originFacets, roasterFacets, type Facet } from "@/lib/domain/search";
 import { useCoffeeStats } from "@/lib/hooks/useCoffeeStats";
 import { getNav } from "@/lib/nav/useNav";
 import { bagAverages, daysUntilReady, shelfSections, stripDays, type ShelfBag } from "@/lib/shelf/shelf";
-import { useApp } from "@/lib/store/AppContext";
+import { useApp, useCoffeeTones } from "@/lib/store/AppContext";
 import type { Brew, Coffee } from "@/lib/types";
 import css from "./bags.module.css";
 
@@ -19,12 +19,38 @@ const cupsText = (grams: number) => {
   const n = Math.floor(cupsLeft(grams));
   return n < 1 ? "less than a cup left" : `${n} ${n === 1 ? "cup" : "cups"} left`;
 };
-const frozenToo = ({ stat }: ShelfBag) => (stat.frozen > 0 && stat.active > 0 ? `, ${Math.round(stat.frozen)} g frozen` : "");
+const cupsShort = (grams: number) => (cupsLeft(grams) < 1 ? "under 1 cup" : cupsText(grams).replace(" left", ""));
+const frozenToo = ({ stat }: ShelfBag) => (stat.frozen > 0 && stat.active > 0 ? `${Math.round(stat.frozen)} g frozen` : "");
+
+/** The coffee's tile with its country underneath. */
+const Origin = ({ coffee, big }: { coffee: Coffee; big?: boolean }) => (
+  <span className={css.origin}><Tile coffee={coffee} big={big} />{coffee.origin && coffee.origin !== "—" && <small>{coffee.origin}</small>}</span>
+);
+
+const Name = ({ coffee }: { coffee: Coffee }) => <span className={css.name}>{coffee.name} <small>{coffee.roaster}</small></span>;
+
+/** The varietal, then the bag's notes, each with a small mark in its own colour. */
+function About({ coffee, more }: { coffee: Coffee; more?: string }) {
+  const tones = useCoffeeTones();
+  return (
+    <>
+      {[...coffee.varietals, more].filter((x) => x && x !== "—").join(", ")}
+      {coffee.notes.length > 0 && (
+        <span className={css.notes}>
+          {coffee.notes.map((n) => <span key={n} style={{ "--c": tones([n]).base } as React.CSSProperties}>{n}</span>)}
+        </span>
+      )}
+    </>
+  );
+}
 
 export function Shelf() {
   const { coffees, brews, profile, members, config } = useApp();
   const stats = useCoffeeStats(coffees, brews);
   const sections = useMemo(() => shelfSections(coffees, brews, stats), [coffees, brews, stats]);
+  // Everything on the shelf, freezer included, at the rate of the last two weeks.
+  const total = useMemo(() => coffees.reduce((sum, c) => sum + (c.archived ? 0 : stats.get(c.id)?.remaining ?? 0), 0), [coffees, stats]);
+  const perDay = useMemo(() => avgDailyGrams(brews), [brews]);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [origin, setOrigin] = useState<string | null>(null);
@@ -68,7 +94,7 @@ export function Shelf() {
     bags.length > 0 && (
       <Section title={title}>
         {bags.map((b) => (
-          <Row key={b.coffee.id} lead={<Tile coffee={b.coffee} />} title={b.coffee.name} sub={b.coffee.roaster + frozenToo(b)} end={end(b)} onClick={() => openBag(b.coffee.id)} />
+          <Row key={b.coffee.id} lead={<Origin coffee={b.coffee} />} title={<Name coffee={b.coffee} />} sub={<About coffee={b.coffee} more={frozenToo(b)} />} end={end(b)} onClick={() => openBag(b.coffee.id)} />
         ))}
       </Section>
     );
@@ -76,7 +102,7 @@ export function Shelf() {
   return (
     <>
       <header className={css.header}>
-        <h1>Shelf</h1>
+        <div className={css.heading}><h1>Shelf</h1>{total > 0 && <p>{formatWeight(total)}{perDay > 0 && `, ${formatDaysWorth(total / perDay)}`}</p>}</div>
         {coffees.length > 0 && <IconButton filled icon={searching ? "close" : "search"} label={searching ? "Close search" : "Search"} aria-expanded={searching} onClick={toggleSearch} />}
         <IconButton filled icon="plus" label="Add a bag" onClick={addBag} />
         <button type="button" className={css.initial} aria-label="Settings" onClick={() => getNav().open({ kind: "settings" })}>
@@ -107,18 +133,20 @@ export function Shelf() {
           {sections.ready.map((b) => (
             <div className={css.card} key={b.coffee.id}>
               <button type="button" className={css.open} onClick={() => openBag(b.coffee.id)}>
-                <Tile big coffee={b.coffee} />
+                <Origin big coffee={b.coffee} />
                 <span className={css.cardText}>
-                  <b>{b.coffee.name}</b>
-                  <small>{b.coffee.roaster}, {cupsText(b.stat.active)}{frozenToo(b)}</small>
+                  <b><Name coffee={b.coffee} /></b>
+                  <small><About coffee={b.coffee} more={frozenToo(b)} /></small>
                 </span>
               </button>
-              <IconButton icon="brew" label={`Brew ${b.coffee.name}`} onClick={() => getNav().open({ kind: "brew", coffeeId: b.coffee.id })} />
+              <button type="button" className={css.brew} aria-label={`Brew ${b.coffee.name}, ${cupsText(b.stat.active)}`} onClick={() => getNav().open({ kind: "brew", coffeeId: b.coffee.id })}>
+                <Icon name="brew" /><small>{cupsShort(b.stat.active)}</small>
+              </button>
             </div>
           ))}
           {sections.ready.length === 0 && <p className={css.calm}>Nothing is ready to drink just now.</p>}
-          {rows("Past its best", sections.past, (b) => cupsText(b.stat.active))}
-          {rows("Resting", sections.resting, (b) => { const n = daysUntilReady(b); return `ready in ${n} ${n === 1 ? "day" : "days"}`; })}
+          {rows("Past its best", sections.past, (b) => cupsShort(b.stat.active))}
+          {rows("Resting", sections.resting, (b) => { const n = daysUntilReady(b); return `in ${n} ${n === 1 ? "day" : "days"}`; })}
           {rows("In the freezer", sections.frozen, (b) => `${Math.round(b.stat.frozen)} g`)}
           {sections.empty.length > 0 && rows("Looks empty", sections.empty, () => "")}
           {sections.finished.length > 0 && (
@@ -170,9 +198,9 @@ function Results({ results, brews, scores, onClear }: { results: Coffee[]; brews
       {results.map((c) => (
         <div key={c.id} className={c.archived ? css.faded : undefined}>
           <Row
-            lead={<Tile coffee={c} />}
-            title={c.name}
-            sub={`${c.roaster}, ${c.archived ? "finished" : STATE_WORD[coffeeStatus(c, brews).state]}`}
+            lead={<Origin coffee={c} />}
+            title={<Name coffee={c} />}
+            sub={<About coffee={c} more={c.archived ? "finished" : STATE_WORD[coffeeStatus(c, brews).state]} />}
             end={scores(c.id)}
             onClick={() => openBag(c.id)}
           />

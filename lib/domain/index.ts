@@ -630,6 +630,46 @@ export function journalDateText(ms: number): string {
   });
 }
 
+// ---------- Shelf consumption estimate ----------
+
+/** Average grams of coffee consumed per day, household-wide, over the last
+ *  `windowDays` (or the shorter span of available brew history). Counts all
+ *  brews — the dose was consumed regardless of whether the brew was rated.
+ *  Returns 0 when there's no brew history in the window. */
+export function avgDailyGrams(brews: Brew[], windowDays = 14): number {
+  if (!brews.length) return 0;
+  const now = Date.now();
+  const cutoff = now - windowDays * 86400000;
+  let sum = 0;
+  let earliest = now;
+  // Same split-session dedup as gramsUsed: one physical brew = one dose for weight.
+  const seenSessions = new Set<string>();
+  for (const b of brews) {
+    const ts = parseTs(b.started_at);
+    if (ts < earliest) earliest = ts;
+    if (b.session_id) {
+      if (seenSessions.has(b.session_id)) continue;
+      seenSessions.add(b.session_id);
+    }
+    if (ts >= cutoff) sum += b.dose || 0;
+  }
+  if (sum === 0) return 0;
+  const span = Math.min(windowDays, Math.max(1, Math.ceil((now - earliest) / 86400000)));
+  return sum / span;
+}
+
+/** "850 g", "2.1 kg". */
+export function formatWeight(grams: number): string {
+  return grams >= 1000 ? `${parseFloat((grams / 1000).toFixed(2))} kg` : `${Math.round(grams)} g`;
+}
+
+/** How long a supply lasts, rounded the way you'd say it: "about 6 weeks". */
+export function formatDaysWorth(days: number): string {
+  if (days > 365) return "over a year";
+  const [n, unit] = days > 60 ? [Math.round(days / 30), "month"] : days >= 14 ? [Math.round(days / 7), "week"] : [Math.round(days), "day"];
+  return n < 1 ? "less than a day" : `about ${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+
 // ---------- Recipe defaults ----------
 
 const ROAST_TEMP_NUDGE: Record<string, number> = {

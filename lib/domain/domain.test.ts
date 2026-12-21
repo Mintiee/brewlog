@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   coffeeStatus, remainingGrams, frozenGramsOf, activeGrams, cupsLeft,
-  gramsUsed, brewRating, previousBrewFor, recipeDelta, pendingBrews, defaultsFor, roastedDaysAgo,
+  gramsUsed, avgDailyGrams, formatWeight, formatDaysWorth, brewRating, previousBrewFor, recipeDelta, pendingBrews, defaultsFor, roastedDaysAgo,
   roasterKey, distinctRoasters, canonicalRoaster, roasterSuggestions, effectiveDaysAgo, restDaysAt, restForBrew,
   setRestWindow, setServingGrams, daysAgoFromStartedAt, todayISO, daysAgoISO,
   setRoasterWindows, getRoasterWindows, resolveWindows,
@@ -217,6 +217,21 @@ describe("split-session dedup (gramsUsed)", () => {
       makeBrew({ id: "b2", coffee_id: "c1", dose: 15, session_id: null }),
     ];
     expect(gramsUsed("c1", brews)).toBe(30);
+  });
+});
+
+describe("how much coffee is left", () => {
+  it("avgDailyGrams counts a split session's dose only once", () => {
+    const now = String(Date.now());
+    const brews = [
+      makeBrew({ id: "b1", dose: 22, session_id: "s1", started_at: now }),
+      makeBrew({ id: "b2", dose: 22, session_id: "s1", started_at: now }),
+    ];
+    expect(avgDailyGrams(brews, 14)).toBeCloseTo(22, 0);
+  });
+  it("says it the way you would", () => {
+    expect([850.4, 1000, 2104].map(formatWeight)).toEqual(["850 g", "1 kg", "2.1 kg"]);
+    expect([0.2, 1, 9, 14, 42, 90, 400].map(formatDaysWorth)).toEqual(["less than a day", "about 1 day", "about 9 days", "about 2 weeks", "about 6 weeks", "about 3 months", "over a year"]);
   });
 });
 
